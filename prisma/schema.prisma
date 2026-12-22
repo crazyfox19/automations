@@ -1,0 +1,80 @@
+// Tables and columns use snake_case names so n8n can write to them with plain SQL.
+// IDs and timestamps have database defaults, so an n8n INSERT can leave them out.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ApplicationStatus {
+  drafted
+  approved
+  sent
+
+  @@map("application_status")
+}
+
+model Search {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  email      String
+  // R2 object key. Presigned links expire, so the key is stored, not the link.
+  cvKey      String   @map("cv_key")
+  roles      String[]
+  regions    String[]
+  remoteOnly Boolean  @default(true) @map("remote_only")
+  // pending: row saved; sent: n8n accepted the webhook; failed: the webhook call failed.
+  status     String   @default("pending")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  jobs Job[]
+
+  @@map("searches")
+}
+
+model Job {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  searchId  String   @map("search_id") @db.Uuid
+  title     String
+  company   String
+  location  String?
+  score      Int?
+  // One-line reason from the Claude scoring step.
+  reason     String?
+  url        String    @unique
+  source     String?
+  applyEmail String?   @map("apply_email")
+  postedAt   DateTime? @map("posted_at") @db.Timestamptz(6)
+  status     String    @default("new")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  search       Search        @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  applications Application[]
+
+  @@index([searchId, score(sort: Desc)])
+  @@map("jobs")
+}
+
+model Application {
+  id        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId     String            @map("job_id") @db.Uuid
+  status    ApplicationStatus @default(drafted)
+  // The drafted email, written by the n8n workflow.
+  toEmail   String?           @map("to_email")
+  subject   String?
+  body      String?
+  sentAt    DateTime?         @map("sent_at") @db.Timestamptz(6)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@map("applications")
+}

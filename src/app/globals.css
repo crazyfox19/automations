@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/*
+  Theme tokens. Contrast ratios checked against WCAG AA (4.5:1 for text):
+    navy on lemon 12.9 · navy on lemon-dark 11.0 · white on navy 16.5 · lemon on navy 12.9
+    ink on white 14.5 · ink on glacier 11.9 · steel on navy 5.2
+    steel-deep on white 6.0 · steel-deep on glacier 4.95
+  steel on white (3.2) and on glacier (2.6) fail for text: use steel for borders,
+  and steel-deep for muted text on light backgrounds.
+  Lemon is never used as text on white or glacier (1.3 and 1.05).
+*/
+@theme {
+  --color-navy: #0b1f3a;
+  --color-glacier: #dcebf5;
+  --color-lemon: #f5e663;
+  --color-lemon-dark: #e6d54a;
+  --color-ink: #13294b;
+  --color-steel: #7a93ad;
+  --color-steel-deep: #4a6584;
+  /* Error text only: 6.5:1 on white, 5.4:1 on glacier. */
+  --color-danger: #b3261e;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-soft: 0 1px 2px rgb(11 31 58 / 0.04), 0 8px 24px -8px rgb(11 31 58 / 0.12);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background: var(--color-glacier);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-lemon);
+  color: var(--color-navy);
+}
