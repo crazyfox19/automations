@@ -1,26 +1,43 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { CheckIcon } from "@/components/CheckIcon";
 import {
   MAX_CV_BYTES,
-  PRESET_ROLES,
-  REGIONS,
+  MAX_LOCATIONS,
+  MAX_ROLES,
+  STARTER_ROLES,
+  SUGGESTED_ROLES,
   cvTypeFromName,
   sniffCvType,
   type CvMime,
 } from "@/lib/validation";
 
 type Stage = "idle" | "uploading" | "starting";
+type Role = { label: string; on: boolean; custom: boolean };
 
-const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
-const inputClass = `w-full rounded-xl border border-steel bg-white px-4 py-3 text-base text-ink placeholder:text-steel-deep ${focusRing}`;
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
+const inputClass = `h-[3.25rem] w-full rounded-[10px] border border-steel bg-white px-4 text-base text-ink placeholder:text-steel-deep transition-[border-color,box-shadow] duration-150 hover:border-steel-deep focus:border-navy ${focusRing}`;
+const labelClass = "mb-2 block text-sm font-semibold text-ink";
+// The radius is half the one-line height, so one line is a pill and a long title wraps into a rounded box.
+const chipBase =
+  "inline-flex min-h-11 min-w-0 items-center gap-2 rounded-[1.375rem] px-4 py-2 text-left text-[15px] leading-snug font-medium [overflow-wrap:anywhere] transition-[background-color,color,border-color,transform,opacity] duration-150 active:scale-[0.97]";
+const chipPair = "inline-flex min-w-0 max-w-full";
+const chipOn = "bg-navy text-white";
+const chipOff = "border border-steel bg-white text-ink hover:border-navy";
+
+/** Characters kept at the end of a long file name, so "…FINAL_v3 (1).pdf" stays readable. */
+const TAIL = 14;
 
 function formatSize(bytes: number) {
   return bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function clean(text: string) {
+  return text.trim().replace(/\s+/g, " ");
 }
 
 /** Checks extension, size and the file's first bytes before anything is uploaded. */
@@ -46,25 +63,109 @@ function uploadToR2(url: string, file: File, type: string, onProgress: (pct: num
   });
 }
 
+function Check() {
+  return <CheckIcon className="text-lemon" />;
+}
+
+/** A "+ Add …" chip that turns into a small text box with an Add button. */
+function AddField({
+  label,
+  placeholder,
+  maxLength,
+  listId,
+  disabled,
+  onAdd,
+}: {
+  label: string;
+  placeholder: string;
+  maxLength: number;
+  listId?: string;
+  disabled?: boolean;
+  onAdd: (value: string) => boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const inputId = useId();
+
+  function submit() {
+    const value = clean(draft);
+    if (value.length < 2) return;
+    if (onAdd(value)) {
+      setDraft("");
+      setOpen(false);
+    }
+  }
+
+  function onKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submit();
+    } else if (e.key === "Escape") {
+      setDraft("");
+      setOpen(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        className={`${chipBase} ${chipOff} disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+      >
+        + {label}
+      </button>
+    );
+  }
+  return (
+    <span className="flex w-full gap-2 sm:w-auto">
+      <label htmlFor={inputId} className="sr-only">
+        {label}
+      </label>
+      <input
+        id={inputId}
+        autoFocus
+        value={draft}
+        list={listId}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onKey}
+        className={`h-11 min-w-0 flex-1 rounded-full border border-navy bg-white px-4 text-[15px] text-ink placeholder:text-steel-deep sm:w-64 ${focusRing}`}
+      />
+      <button
+        type="button"
+        onClick={submit}
+        className={`${chipBase} shrink-0 bg-lemon text-navy hover:bg-lemon-dark ${focusRing}`}
+      >
+        Add
+      </button>
+    </span>
+  );
+}
+
 export function SearchForm() {
   const router = useRouter();
-  const ids = { name: useId(), email: useId(), cv: useId(), custom: useId(), error: useId() };
+  const ids = { name: useId(), email: useId(), cv: useId(), error: useId(), remote: useId(), remoteHint: useId(), titles: useId() };
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [file, setFile] = useState<{ file: File; type: CvMime } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [roles, setRoles] = useState<string[]>([...PRESET_ROLES]);
-  const [customRoles, setCustomRoles] = useState<string[]>([]);
-  const [customDraft, setCustomDraft] = useState("");
-  const [regions, setRegions] = useState<string[]>([...REGIONS]);
-  const [remoteOnly, setRemoteOnly] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const [roles, setRoles] = useState<Role[]>(STARTER_ROLES.map((label) => ({ label, on: true, custom: false })));
+  const [places, setPlaces] = useState<string[]>([]);
+  const [remoteOnly, setRemoteOnly] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const busy = stage !== "idle";
+  const chosenRoles = roles.filter((r) => r.on).map((r) => r.label);
+  const roleLimit = chosenRoles.length >= MAX_ROLES;
+  const placeLimit = places.length >= MAX_LOCATIONS;
 
-  async function onFileChange(selected: File | undefined) {
+  async function takeFile(selected: File | undefined) {
     setFile(null);
     setFileError(null);
     if (!selected) return;
@@ -77,31 +178,33 @@ export function SearchForm() {
     setFile({ file: selected, type: result.type });
   }
 
-  function toggle(list: string[], value: string, set: (v: string[]) => void) {
-    set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  function onDrop(e: DragEvent<HTMLLabelElement>) {
+    e.preventDefault();
+    setDragging(false);
+    void takeFile(e.dataTransfer.files?.[0]);
   }
 
-  function addCustomRole() {
-    const role = customDraft.trim().replace(/\s+/g, " ");
-    if (role.length < 2 || role.length > 60) return;
-    const exists = [...PRESET_ROLES, ...customRoles].some((r) => r.toLowerCase() === role.toLowerCase());
-    if (!exists) {
-      setCustomRoles((c) => [...c, role]);
-      setRoles((r) => [...r, role]);
-    }
-    setCustomDraft("");
+  function toggleRole(label: string) {
+    const role = roles.find((r) => r.label === label);
+    if (role && !role.on && roleLimit) return;
+    setRoles((list) => list.map((r) => (r.label === label ? { ...r, on: !r.on } : r)));
   }
 
-  function removeCustomRole(role: string) {
-    setCustomRoles((c) => c.filter((r) => r !== role));
-    setRoles((r) => r.filter((x) => x !== role));
+  /** Returns false (and keeps the text box open) when the title cannot be added. */
+  function addRole(label: string) {
+    const existing = roles.find((r) => r.label.toLowerCase() === label.toLowerCase());
+    if (existing?.on) return true;
+    if (roleLimit) return false;
+    if (existing) toggleRole(existing.label);
+    else setRoles((list) => [...list, { label, on: true, custom: true }]);
+    return true;
   }
 
-  function onCustomKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      addCustomRole();
-    }
+  function addPlace(place: string) {
+    if (places.some((p) => p.toLowerCase() === place.toLowerCase())) return true;
+    if (placeLimit) return false;
+    setPlaces((list) => [...list, place]);
+    return true;
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -112,8 +215,8 @@ export function SearchForm() {
     const email = String(form.get("email") ?? "").trim();
 
     if (!file) return setError(fileError ?? "Add your CV (PDF or DOCX, up to 5 MB).");
-    if (roles.length === 0) return setError("Choose at least one role.");
-    if (regions.length === 0) return setError("Choose at least one region.");
+    if (chosenRoles.length === 0) return setError("Choose or add at least one job title.");
+    if (chosenRoles.length > MAX_ROLES) return setError(`Choose up to ${MAX_ROLES} job titles.`);
 
     try {
       setStage("uploading");
@@ -134,7 +237,7 @@ export function SearchForm() {
       const res = await fetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, cvKey: sign.key, roles, regions, remoteOnly }),
+        body: JSON.stringify({ name, email, cvKey: sign.key, roles: chosenRoles, locations: places, remoteOnly }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "The search could not start.");
@@ -145,23 +248,31 @@ export function SearchForm() {
     }
   }
 
-  const allRoles = [...PRESET_ROLES, ...customRoles];
+  const fileExt = file ? (file.type === "application/pdf" ? "PDF" : "DOCX") : "CV";
 
   return (
     <form
       onSubmit={onSubmit}
       aria-describedby={error ? ids.error : undefined}
-      className="rounded-2xl border border-steel bg-white p-5 shadow-soft sm:p-8"
+      className="flex flex-col gap-[22px] rounded-2xl border border-steel bg-white p-5 shadow-soft sm:gap-7 sm:p-10"
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-[22px] sm:grid-cols-2 sm:gap-4">
         <div>
-          <label htmlFor={ids.name} className="mb-2 block font-medium text-ink">
-            Full name
+          <label htmlFor={ids.name} className={labelClass}>
+            Name
           </label>
-          <input id={ids.name} name="name" required maxLength={120} autoComplete="name" className={inputClass} />
+          <input
+            id={ids.name}
+            name="name"
+            required
+            maxLength={120}
+            autoComplete="name"
+            placeholder="Your full name"
+            className={inputClass}
+          />
         </div>
         <div>
-          <label htmlFor={ids.email} className="mb-2 block font-medium text-ink">
+          <label htmlFor={ids.email} className={labelClass}>
             Email
           </label>
           <input
@@ -171,32 +282,53 @@ export function SearchForm() {
             required
             maxLength={254}
             autoComplete="email"
+            placeholder="you@example.com"
             className={inputClass}
           />
         </div>
       </div>
 
-      <div className="mt-6">
-        <label htmlFor={ids.cv} className="mb-2 block font-medium text-ink">
-          Your CV
+      <div>
+        <label htmlFor={ids.cv} className={labelClass}>
+          CV
         </label>
         <label
           htmlFor={ids.cv}
-          className="flex cursor-pointer flex-col gap-1 rounded-xl border border-dashed border-steel bg-glacier/40 px-4 py-5 transition-colors hover:bg-glacier has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          className={`flex cursor-pointer items-center gap-4 rounded-[10px] border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy ${dragging ? "border-navy bg-glacier" : "border-steel bg-mist hover:bg-glacier/60"}`}
         >
-          <span className="font-medium text-navy">
-            {file ? file.file.name : "Choose a PDF or DOCX"}
+          <span
+            aria-hidden
+            className={`flex h-[3.25rem] w-11 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-navy ${file ? "bg-lemon" : "bg-glacier-2"}`}
+          >
+            {fileExt}
           </span>
-          <span className="text-sm text-steel-deep">
-            {file ? `${formatSize(file.file.size)} · ready to upload` : "Up to 5 MB"}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {file ? (
+              <span className="flex min-w-0 font-medium text-ink" title={file.file.name}>
+                <span className="truncate">{file.file.name.slice(0, -TAIL)}</span>
+                <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">{file.file.name.slice(-TAIL)}</span>
+              </span>
+            ) : (
+              <span className="font-medium text-ink">Drop your CV here, or choose a file</span>
+            )}
+            <span className="text-sm text-steel-deep">
+              {file ? `${formatSize(file.file.size)} · ready to upload` : "PDF or DOCX, up to 5 MB"}
+            </span>
           </span>
+          <span className="hidden text-[15px] text-ink underline-offset-4 sm:inline">{file ? "Replace" : "Browse"}</span>
           <input
             ref={fileInput}
             id={ids.cv}
             type="file"
             accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             className="sr-only"
-            onChange={(e) => onFileChange(e.target.files?.[0])}
+            onChange={(e) => takeFile(e.target.files?.[0])}
             aria-invalid={fileError ? true : undefined}
           />
         </label>
@@ -207,121 +339,142 @@ export function SearchForm() {
         )}
       </div>
 
-      <fieldset className="mt-6">
-        <legend className="mb-2 font-medium text-ink">Roles</legend>
-        <div className="flex flex-wrap gap-2">
-          {allRoles.map((role) => {
-            const custom = customRoles.includes(role);
-            return (
-              <span key={role} className="inline-flex">
-                <label className="relative">
-                  <input
-                    type="checkbox"
-                    className="peer sr-only"
-                    checked={roles.includes(role)}
-                    onChange={() => toggle(roles, role, setRoles)}
-                  />
-                  <span
-                    className={`inline-flex min-h-11 cursor-pointer items-center border border-steel bg-white px-4 text-ink transition-colors peer-checked:border-navy peer-checked:bg-navy peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy ${custom ? "rounded-l-full" : "rounded-full"}`}
-                  >
-                    {role}
-                  </span>
-                </label>
-                {custom && (
-                  <button
-                    type="button"
-                    onClick={() => removeCustomRole(role)}
-                    aria-label={`Remove ${role}`}
-                    className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-r-full border border-l-0 border-steel bg-white text-ink hover:bg-glacier ${focusRing}`}
-                  >
-                    <span aria-hidden>×</span>
-                  </button>
-                )}
-              </span>
-            );
-          })}
-        </div>
-        <div className="mt-3 flex gap-2">
-          <label htmlFor={ids.custom} className="sr-only">
-            Add another role
-          </label>
-          <input
-            id={ids.custom}
-            value={customDraft}
-            onChange={(e) => setCustomDraft(e.target.value)}
-            onKeyDown={onCustomKey}
+      <fieldset>
+        <legend className={labelClass}>Jobs you want</legend>
+        <div className="flex flex-wrap gap-2.5">
+          {roles.map((role) => (
+            <span key={role.label} className={chipPair}>
+              <button
+                type="button"
+                aria-pressed={role.on}
+                disabled={!role.on && roleLimit}
+                onClick={() => toggleRole(role.label)}
+                className={`${chipBase} ${role.on ? chipOn : chipOff} ${role.custom ? "rounded-r-none pr-3" : ""} disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+              >
+                {role.on && <Check />}
+                {role.label}
+              </button>
+              {role.custom && (
+                <button
+                  type="button"
+                  onClick={() => setRoles((list) => list.filter((r) => r.label !== role.label))}
+                  aria-label={`Remove ${role.label}`}
+                  className={`inline-flex min-h-11 min-w-10 shrink-0 items-center justify-center rounded-r-[1.375rem] transition-colors ${role.on ? "bg-navy-2 text-white hover:bg-ink" : "border border-l-0 border-steel bg-white text-ink hover:bg-glacier"} ${focusRing}`}
+                >
+                  <span aria-hidden>×</span>
+                </button>
+              )}
+            </span>
+          ))}
+          <AddField
+            label="Add any job title"
+            placeholder="e.g. Product Designer"
             maxLength={60}
-            placeholder="Add another role, e.g. UX Writer"
-            className={inputClass}
+            listId={ids.titles}
+            disabled={roleLimit}
+            onAdd={addRole}
           />
+          <datalist id={ids.titles}>
+            {SUGGESTED_ROLES.map((r) => (
+              <option key={r} value={r} />
+            ))}
+          </datalist>
+        </div>
+        <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
+          {roleLimit
+            ? `That's the most: ${MAX_ROLES} job titles. Turn one off to choose another.`
+            : "Mostly tech: engineering, data, product, design, DevOps, QA, security and more."}
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend className={labelClass}>Where</legend>
+        <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
-            onClick={addCustomRole}
-            className={`shrink-0 rounded-xl border border-navy bg-white px-4 font-medium text-navy hover:bg-glacier ${focusRing}`}
+            aria-pressed={places.length === 0}
+            onClick={() => setPlaces([])}
+            className={`${chipBase} ${places.length === 0 ? chipOn : chipOff} ${focusRing}`}
           >
-            Add
+            {places.length === 0 && <Check />}
+            Anywhere in the world
           </button>
-        </div>
-      </fieldset>
-
-      <fieldset className="mt-6">
-        <legend className="mb-2 font-medium text-ink">Regions</legend>
-        <div className="flex flex-wrap gap-2">
-          {REGIONS.map((region) => (
-            <label key={region} className="relative">
-              <input
-                type="checkbox"
-                className="peer sr-only"
-                checked={regions.includes(region)}
-                onChange={() => toggle(regions, region, setRegions)}
-              />
-              <span className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-steel bg-white px-4 text-ink transition-colors peer-checked:border-navy peer-checked:bg-navy peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-navy">
-                {region}
+          {places.map((place) => (
+            <span key={place} className={chipPair}>
+              <span className={`${chipBase} ${chipOn} rounded-r-none pr-3 active:scale-100`}>
+                <Check />
+                {place}
               </span>
-            </label>
+              <button
+                type="button"
+                onClick={() => setPlaces((list) => list.filter((p) => p !== place))}
+                aria-label={`Remove ${place}`}
+                className={`inline-flex min-h-11 min-w-10 shrink-0 items-center justify-center rounded-r-[1.375rem] bg-navy-2 text-white transition-colors hover:bg-ink ${focusRing}`}
+              >
+                <span aria-hidden>×</span>
+              </button>
+            </span>
           ))}
+          <AddField
+            label="Add a country or city"
+            placeholder="e.g. Lagos, Canada"
+            maxLength={80}
+            disabled={placeLimit}
+            onAdd={addPlace}
+          />
         </div>
+        <p className={`text-sm text-steel-deep ${placeLimit ? "mt-2.5" : ""}`} aria-live="polite">
+          {placeLimit ? `That's the most: ${MAX_LOCATIONS} places. Remove one to add another.` : ""}
+        </p>
       </fieldset>
 
-      <div className="mt-6 flex items-center justify-between gap-4 rounded-xl bg-glacier/60 px-4 py-3">
+      <div className="flex items-center justify-between gap-4 pt-1 sm:pt-4">
         <div>
-          <p className="font-medium text-ink" id={`${ids.name}-remote`}>
+          <p id={ids.remote} className="text-[15px] font-semibold text-ink">
             Remote only
           </p>
-          <p className="text-sm text-steel-deep">Skip roles that need you in an office.</p>
+          <p id={ids.remoteHint} className="text-sm text-steel-deep">
+            {remoteOnly ? "On: only roles you can do from home" : "Off: on-site, hybrid and remote roles all count"}
+          </p>
         </div>
         <button
           type="button"
           role="switch"
           aria-checked={remoteOnly}
-          aria-labelledby={`${ids.name}-remote`}
+          aria-labelledby={ids.remote}
+          aria-describedby={ids.remoteHint}
           onClick={() => setRemoteOnly((v) => !v)}
-          className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors ${remoteOnly ? "border-navy bg-navy" : "border-steel bg-white"} ${focusRing}`}
+          className={`relative inline-flex h-[1.875rem] w-[3.25rem] shrink-0 items-center rounded-full p-[3px] transition-colors duration-200 ${remoteOnly ? "bg-navy" : "bg-glacier-3"} ${focusRing}`}
         >
           <span
             aria-hidden
-            className={`inline-block size-6 rounded-full transition-transform motion-reduce:transition-none ${remoteOnly ? "translate-x-7 bg-lemon" : "translate-x-1 bg-steel"}`}
+            className={`inline-block size-6 rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none ${remoteOnly ? "translate-x-[22px] bg-lemon" : "translate-x-0 bg-white"}`}
           />
         </button>
       </div>
 
       {error && (
-        <p id={ids.error} role="alert" className="mt-6 rounded-xl border border-danger bg-white px-4 py-3 font-medium text-danger">
+        <p id={ids.error} role="alert" className="rounded-xl border border-danger bg-white px-4 py-3 font-medium text-danger">
           {error}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={busy}
-        className={`mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-lemon px-8 text-lg font-semibold text-navy transition-colors hover:bg-lemon-dark disabled:cursor-wait disabled:bg-lemon-dark sm:w-auto ${focusRing}`}
-      >
-        {stage === "uploading"
-          ? `Uploading CV… ${progress}%`
-          : stage === "starting"
-            ? "Starting search…"
-            : "Search"}
-      </button>
+      <div className="flex flex-col items-center gap-3">
+        <button
+          type="submit"
+          disabled={busy}
+          className={`inline-flex h-14 w-full items-center justify-center rounded-full bg-lemon px-8 text-[17px] font-semibold text-navy transition-[background-color,transform] duration-200 hover:bg-lemon-dark active:scale-[0.985] disabled:cursor-wait disabled:bg-lemon-dark ${focusRing}`}
+        >
+          {stage === "uploading"
+            ? `Uploading CV… ${progress}%`
+            : stage === "starting"
+              ? "Starting search…"
+              : "Search jobs"}
+        </button>
+        <p className="text-center text-sm text-steel-deep">
+          Searches six job boards worldwide. Results appear in about two minutes.
+        </p>
+      </div>
       <p className="sr-only" aria-live="polite">
         {stage === "uploading" ? `Uploading CV, ${progress} percent` : stage === "starting" ? "Starting search" : ""}
       </p>

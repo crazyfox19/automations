@@ -24,9 +24,11 @@ model Search {
   email      String
   // R2 object key. Presigned links expire, so the key is stored, not the link.
   cvKey      String   @map("cv_key")
+  // Free job titles, mostly tech roles.
   roles      String[]
-  regions    String[]
-  remoteOnly Boolean  @default(true) @map("remote_only")
+  // Countries or cities. Empty means anywhere in the world.
+  locations  String[] @default([])
+  remoteOnly Boolean  @default(false) @map("remote_only")
   // pending: row saved; sent: n8n accepted the webhook; failed: the webhook call failed.
   status     String   @default("pending")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -46,7 +48,8 @@ model Job {
   score      Int?
   // One-line reason from the Claude scoring step.
   reason     String?
-  url        String    @unique
+  // Unique per search, not overall: two people's searches can find the same job.
+  url        String
   source     String?
   applyEmail String?   @map("apply_email")
   postedAt   DateTime? @map("posted_at") @db.Timestamptz(6)
@@ -57,6 +60,7 @@ model Job {
   search       Search        @relation(fields: [searchId], references: [id], onDelete: Cascade)
   applications Application[]
 
+  @@unique([searchId, url])
   @@index([searchId, score(sort: Desc)])
   @@map("jobs")
 }

@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       email: input.email,
       cvKey: input.cvKey,
       roles: input.roles,
-      regions: input.regions,
+      locations: input.locations,
       remoteOnly: input.remoteOnly,
     },
   });
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
         cvUrl,
         email: input.email,
         roles: input.roles,
-        regions: input.regions,
+        locations: input.locations,
         remoteOnly: input.remoteOnly,
         name: input.name,
       }),

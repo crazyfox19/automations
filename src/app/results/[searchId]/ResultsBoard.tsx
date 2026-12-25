@@ -17,7 +17,7 @@ type Job = {
 };
 
 type Payload = {
-  search: { status: string; roles: string[]; regions: string[]; remoteOnly: boolean; createdAt: string };
+  search: { status: string; roles: string[]; locations: string[]; remoteOnly: boolean; createdAt: string };
   jobs: Job[];
   fetchedAt: string;
 };
@@ -148,9 +148,10 @@ function EmptyState({ search }: { search: Payload["search"] }) {
   return (
     <div className={`${card} p-8 sm:p-10`}>
       <h2 className="text-2xl font-semibold text-navy">Searching for matches…</h2>
-      <p className="mt-3 max-w-xl leading-relaxed text-ink">
+      <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
         We’re checking job boards for {search.roles.join(", ")} roles
-        {search.remoteOnly ? " (remote only)" : ""} in {search.regions.join(" and ")}, then scoring
+        {search.remoteOnly ? " (remote only)" : ""}{" "}
+        {search.locations.length > 0 ? `in ${search.locations.join(", ")}` : "anywhere in the world"}, then scoring
         each one against your CV. This usually takes a few minutes. New matches show up here
         automatically.
       </p>
@@ -170,14 +171,14 @@ function JobList({ jobs }: { jobs: Job[] }) {
           <li key={job.id} className={`${card} p-5`}>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <h3 className="font-semibold break-words text-navy">{job.title}</h3>
-                <p className="mt-1 text-ink">{job.company}</p>
-                {job.location && <p className="text-sm text-steel-deep">{job.location}</p>}
+                <h3 className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</h3>
+                <p className="mt-1 text-ink [overflow-wrap:anywhere]">{job.company}</p>
+                {job.location && <p className="text-sm text-steel-deep [overflow-wrap:anywhere]">{job.location}</p>}
               </div>
               <ScoreBadge score={job.score} />
             </div>
-            {job.reason && <p className="mt-3 text-sm leading-relaxed text-ink">{job.reason}</p>}
-            <div className="mt-4 flex items-center justify-between gap-3">
+            {job.reason && <p className="mt-3 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{job.reason}</p>}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <StatusPill status={job.status} />
               <a
                 href={job.url}
@@ -193,7 +194,7 @@ function JobList({ jobs }: { jobs: Job[] }) {
       </ul>
 
       {/* Tablet and up: table */}
-      <div className={`${card} hidden overflow-hidden md:block`}>
+      <div className={`${card} hidden overflow-x-auto md:block`}>
         <table className="w-full text-left">
           <caption className="sr-only">Matched jobs, highest score first</caption>
           <thead className="bg-navy text-white">
@@ -210,11 +211,11 @@ function JobList({ jobs }: { jobs: Job[] }) {
             {jobs.map((job) => (
               <tr key={job.id} className="border-t border-steel/50 align-top">
                 <td className="px-5 py-4">
-                  <span className="font-semibold text-navy">{job.title}</span>
-                  {job.reason && <p className="mt-1 max-w-md text-sm leading-relaxed text-steel-deep">{job.reason}</p>}
+                  <span className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</span>
+                  {job.reason && <p className="mt-1 max-w-md text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">{job.reason}</p>}
                 </td>
-                <td className="px-5 py-4 text-ink">{job.company}</td>
-                <td className="px-5 py-4 text-ink">{job.location ?? "—"}</td>
+                <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.company}</td>
+                <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.location ?? "—"}</td>
                 <td className="px-5 py-4"><ScoreBadge score={job.score} /></td>
                 <td className="px-5 py-4"><StatusPill status={job.status} /></td>
                 <td className="px-5 py-4 text-right">

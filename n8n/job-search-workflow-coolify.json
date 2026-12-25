@@ -1,0 +1,2132 @@
+{
+  "name": "Job Search + Applications",
+  "nodes": [
+    {
+      "id": "1fae34a9-aefb-4e21-be42-9745aec79696",
+      "name": "Landing Page Webhook",
+      "webhookId": "0e5badec-ff12-4650-ad73-534642a48bff",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        480
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "job-search",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "fb9b1ed3-56fa-425b-9f99-8ef05f508790",
+      "name": "Normalize Webhook Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        480
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "nw-search",
+              "name": "searchId",
+              "value": "={{ $json.body?.searchId ?? $json.searchId ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "nw-cv",
+              "name": "cvUrl",
+              "value": "={{ $json.body?.cvUrl ?? $json.cvUrl ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "nw-email",
+              "name": "email",
+              "value": "={{ $json.body?.email ?? $json.email ?? \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "46973601-9478-4695-8069-9ddf0371f704",
+      "name": "Valid Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        480
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.searchId }}",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              },
+              "rightValue": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            {
+              "leftValue": "={{ $json.cvUrl }}",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              },
+              "rightValue": "https://"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ba00223a-0013-4f9c-bcf1-2f10d9db3c79",
+      "name": "Respond Started",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        384
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({ searchId: $json.searchId, status: \"started\" }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "a01d9496-80fa-421b-b1ca-834e27d5b7c8",
+      "name": "Search Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        576
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sc-id",
+              "name": "searchId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "sc-name",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "sc-email",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "sc-key",
+              "name": "cvKey",
+              "value": "={{ $json.cv_key }}",
+              "type": "string"
+            },
+            {
+              "id": "sc-type",
+              "name": "cvType",
+              "value": "={{ String($json.cv_key || \"\").split(\".\").pop().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "sc-roles",
+              "name": "roles",
+              "value": "={{ $json.roles }}",
+              "type": "array"
+            },
+            {
+              "id": "sc-locations",
+              "name": "locations",
+              "value": "={{ $json.locations || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "sc-remote",
+              "name": "remoteOnly",
+              "value": "={{ $json.remote_only === true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "sc-url",
+              "name": "cvUrl",
+              "value": "={{ $(\"Normalize Webhook Input\").isExecuted ? $(\"Normalize Webhook Input\").first().json.cvUrl : \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "68c050aa-0b3a-4afa-8add-7735dd2df5ac",
+      "name": "Respond Bad Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        576
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"status\": \"rejected\", \"error\": \"searchId (uuid) and cvUrl (https) are required\" }",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "88687d8e-1d74-4b7d-b754-29deed23895f",
+      "name": "Daily 07:00 Lagos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        768
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0b10abcb-29c3-4856-834d-aa8d9e82077f",
+      "name": "Load Searches To Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        896,
+        768
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT DISTINCT ON (lower(email)) 'runSearch' AS action, id::text AS \"searchId\"\nFROM searches\nORDER BY lower(email), created_at DESC",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "uWUW0amy0juwNFZp",
+          "name": "Job Search Postgres (Coolify)"
+        }
+      }
+    },
+    {
+      "id": "c6143844-58b9-4531-950c-a7727bf7e8fd",
+      "name": "Has CV Link?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1392,
+        800
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.cvUrl }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f706a61c-b80e-4a30-93c1-1341383104ac",
+      "name": "Download CV From Link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "position": [
+        1616,
+        704
+      ],
+      "parameters": {
+        "url": "={{ $json.cvUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "48e778a1-41cc-4052-9a71-0abc91b196d1",
+      "name": "Detect CV Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1840,
+        800
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"Search Context\").first().json.cvType }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "pdf"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"Search Context\").first().json.cvType }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "docx"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7ee5218f-d81b-489b-8e42-d4da7fd3159d",
+      "name": "Download CV From R2",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        896
+      ],
+      "parameters": {
+        "bucketName": "job-search-cvs",
+        "fileKey": "={{ $json.cvKey }}"
+      },
+      "credentials": {
+        "s3": {
+          "id": "lnLeFnsleOi7cQuE",
+          "name": "Cloudflare R2 (read-only)"
+        }
+      }
+    },
+    {
+      "id": "7b7d9558-735a-4121-bf38-f064fe347f87",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        2288,
+        704
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "joinPages": true
+        }
+      }
+    },
+    {
+      "id": "0b3a58f0-24c1-4b79-ba15-fd33f5399d16",
+      "name": "Store CV Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2512,
+        800
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cv-text",
+              "name": "cvText",
+              "value": "={{ String($json.text || \"\").trim().slice(0, 15000) }}",
+              "type": "string"
+            },
+            {
+              "id": "cv-chars",
+              "name": "cvChars",
+              "value": "={{ String($json.text || \"\").trim().length }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6ba84dd4-5445-4370-bf69-fcc927511f32",
+      "name": "Unzip DOCX",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.2,
+      "position": [
+        2064,
+        896
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "13d04af3-f4c8-4460-b7d2-6715bb1a4131",
+      "name": "Read DOCX Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2288,
+        896
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst keys = Object.keys(item.binary || {});\nlet xml = '';\nfor (const key of keys) {\n  const meta = item.binary[key] || {};\n  const name = String(meta.fileName || '');\n  const full = (meta.directory ? String(meta.directory) + '/' : '') + name;\n  if (/(^|\\/)word\\/document\\.xml$/.test(full) || name === 'document.xml') {\n    const buf = await this.helpers.getBinaryDataBuffer(0, key);\n    xml = buf.toString('utf8');\n    break;\n  }\n}\nif (!xml) throw new Error('This DOCX file has no word/document.xml. Ask for the CV as a PDF.');\nconst text = xml\n  .replace(/<w:tab\\/>/g, '\\t')\n  .replace(/<w:br[^>]*\\/>/g, '\\n')\n  .replace(/<\\/w:p>/g, '\\n')\n  .replace(/<[^>]+>/g, '')\n  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&apos;/g, \"'\")\n  .replace(/\\n{3,}/g, '\\n\\n')\n  .trim();\nreturn [{ json: { text: text } }];"
+      }
+    },
+    {
+      "id": "04e97234-66bf-49cf-a7e4-fe31a4d1bbc6",
+      "name": "CV Has Text",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2736,
+        800
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.cvChars }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6e19eadd-ff6d-421d-b660-15205973bc59",
+      "name": "Build JSearch Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// One JSearch query per job title and place. No places means anywhere in the world.\nconst ctx = $('Search Context').first().json;\nconst COUNTRY = {\n  nigeria: 'ng', lagos: 'ng', abuja: 'ng', 'port harcourt': 'ng',\n  uk: 'gb', 'united kingdom': 'gb', england: 'gb', scotland: 'gb', london: 'gb', manchester: 'gb',\n  us: 'us', usa: 'us', 'united states': 'us', 'new york': 'us', 'san francisco': 'us', seattle: 'us', austin: 'us',\n  canada: 'ca', toronto: 'ca', vancouver: 'ca', montreal: 'ca',\n  kenya: 'ke', nairobi: 'ke', ghana: 'gh', accra: 'gh', 'south africa': 'za', 'cape town': 'za', johannesburg: 'za',\n  egypt: 'eg', cairo: 'eg', rwanda: 'rw', kigali: 'rw',\n  uae: 'ae', 'united arab emirates': 'ae', dubai: 'ae', 'abu dhabi': 'ae', 'saudi arabia': 'sa', riyadh: 'sa', qatar: 'qa', doha: 'qa',\n  germany: 'de', berlin: 'de', munich: 'de', france: 'fr', paris: 'fr', netherlands: 'nl', amsterdam: 'nl',\n  ireland: 'ie', dublin: 'ie', spain: 'es', madrid: 'es', barcelona: 'es', portugal: 'pt', lisbon: 'pt',\n  poland: 'pl', warsaw: 'pl', sweden: 'se', stockholm: 'se', switzerland: 'ch', zurich: 'ch',\n  india: 'in', bangalore: 'in', bengaluru: 'in', singapore: 'sg', australia: 'au', sydney: 'au', melbourne: 'au',\n  japan: 'jp', tokyo: 'jp', brazil: 'br', 'sao paulo': 'br', mexico: 'mx'\n};\nconst places = (ctx.locations || []).map(function (p) { return String(p).trim(); }).filter(Boolean);\nconst out = [];\nfor (const role of ctx.roles || []) {\n  const targets = places.length ? places : [''];\n  for (const place of targets) {\n    const params = { query: place ? role + ' in ' + place : role, page: '1', num_pages: '1', date_posted: 'month' };\n    const code = COUNTRY[place.toLowerCase()];\n    if (code) params.country = code;\n    if (ctx.remoteOnly === true) params.work_from_home = 'true';\n    out.push({ json: { role: role, place: place, params: params } });\n  }\n}\nreturn out.slice(0, 12);"
+      }
+    },
+    {
+      "id": "cc4859a8-1fde-43f9-936f-565903af04aa",
+      "name": "Normalize JSearch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        2320,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { const m = /^https?:\\/\\/(?:[^@\\/?#]*@)?([^\\/?#:]+)/i.exec(String(u || '').trim()); return m ? m[1].toLowerCase().replace(/^www\\./, '') : ''; }\n\nconst BANNED = /(^|\\.)(linkedin|indeed|glassdoor)\\./i;\nconst out = [];\nfor (const res of $input.all()) {\n  // search-v2 returns { data: { jobs: [...], cursor } }; the old /search returned { data: [...] }.\n  const data = res.json && res.json.data;\n  const jobs = Array.isArray(data) ? data : (data && Array.isArray(data.jobs) ? data.jobs : []);\n  for (const j of jobs) {\n    const options = [{ apply_link: j.job_apply_link, is_direct: j.job_apply_is_direct }].concat(j.apply_options || []);\n    const allowed = options.filter(function (o) { return o && o.apply_link && !BANNED.test(hostOf(o.apply_link)); });\n    allowed.sort(function (a, b) { return (b.is_direct ? 1 : 0) - (a.is_direct ? 1 : 0); });\n    if (allowed.length === 0) continue;\n    out.push({ json: {\n      title: j.job_title || '',\n      company: j.employer_name || '',\n      location: [j.job_city, j.job_state, j.job_country].filter(Boolean).join(', ') || (j.job_is_remote ? 'Remote' : ''),\n      url: allowed[0].apply_link,\n      description: strip(j.job_description).slice(0, 4000),\n      links: [],\n      applyEmail: '',\n      source: 'jsearch',\n      postedAt: iso(j.job_posted_at_datetime_utc || (j.job_posted_at_timestamp ? j.job_posted_at_timestamp * 1000 : '')),\n      isRemote: j.job_is_remote === true,\n      companyWebsite: j.employer_website || ''\n    } });\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "373d0fff-489b-49e5-a8ec-971bd1c5d6ad",
+      "name": "All Job Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2592,
+        608
+      ],
+      "parameters": {
+        "numberInputs": 6
+      }
+    },
+    {
+      "id": "587e69e9-3285-4c04-bf39-dc1e6de32e76",
+      "name": "Build Role Searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        288
+      ],
+      "parameters": {
+        "jsCode": "// Remotive takes the job title as free text; RemoteOK needs one of its tags.\nconst ctx = $('Search Context').first().json;\nconst TAGS = [\n  [/front[\\s-]?end|react|vue|angular|svelte/i, 'front-end'],\n  [/back[\\s-]?end|node|golang|\\bgo\\b|python|ruby|php|java\\b|\\.net|rust/i, 'backend'],\n  [/full[\\s-]?stack/i, 'full-stack'],\n  [/dev[\\s-]?ops|\\bsre\\b|site reliability|platform|cloud|infrastructure/i, 'devops'],\n  [/security|cyber|appsec/i, 'security'],\n  [/\\bqa\\b|quality|test/i, 'qa'],\n  [/mobile|ios|android|flutter|react native/i, 'mobile'],\n  [/machine learning|\\bml\\b|\\bai\\b|data scien/i, 'machine-learning'],\n  [/analyst|analytics/i, 'analyst'],\n  [/data/i, 'data'],\n  [/product manager|product owner/i, 'product'],\n  [/design|\\bux\\b|\\bui\\b/i, 'design'],\n  [/engineer|developer|programmer/i, 'dev']\n];\nreturn (ctx.roles || []).map(function (role) {\n  const hit = TAGS.find(function (t) { return t[0].test(role); });\n  return { json: { role: role, search: role, tag: hit ? hit[1] : 'dev' } };\n});"
+      }
+    },
+    {
+      "id": "547b21d7-9a3a-42c5-8417-feff7a16f1c5",
+      "name": "Fetch Remotive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
+      "position": [
+        2096,
+        192
+      ],
+      "parameters": {
+        "url": "https://remotive.com/api/remote-jobs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "search",
+              "value": "={{ $json.search }}"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; JobSearchWorkflow/1.0)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "2882b2a3-0a36-497d-b7f4-46a1c8c5f7b3",
+      "name": "Normalize Remotive",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        2320,
+        192
+      ],
+      "parameters": {
+        "jsCode": "\nfunction decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction links(html) { const out = []; const re = /href=[\"']([^\"']+)[\"']/gi; let m; while ((m = re.exec(String(html || ''))) && out.length < 15) out.push(decode(m[1])); return out; }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } }\n\nconst out = [];\nfor (const res of $input.all()) {\n  for (const j of (res.json && res.json.jobs) || []) {\n    const date = j.publication_date ? String(j.publication_date) : '';\n    out.push({ json: {\n      title: j.title || '',\n      company: j.company_name || '',\n      location: j.candidate_required_location || 'Remote',\n      url: j.url || '',\n      description: strip(j.description).slice(0, 4000),\n      links: links(j.description),\n      applyEmail: '',\n      source: 'remotive',\n      postedAt: iso(date && !/Z|[+-]\\d\\d:?\\d\\d$/.test(date) ? date + 'Z' : date),\n      isRemote: true,\n      companyWebsite: ''\n    } });\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "fa6b130e-efcb-4c64-a38c-0b2f6e71198f",
+      "name": "Fetch RemoteOK",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
+      "position": [
+        2096,
+        384
+      ],
+      "parameters": {
+        "url": "=https://remoteok.com/api?tag={{ encodeURIComponent($json.tag) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; JobSearchWorkflow/1.0)"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "00efd3c2-84fd-48d1-a566-66c4c63bc56c",
+      "name": "Normalize RemoteOK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        2320,
+        384
+      ],
+      "parameters": {
+        "jsCode": "\nfunction decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction links(html) { const out = []; const re = /href=[\"']([^\"']+)[\"']/gi; let m; while ((m = re.exec(String(html || ''))) && out.length < 15) out.push(decode(m[1])); return out; }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } }\n\nconst out = [];\nfor (const res of $input.all()) {\n  const j = res.json || {};\n  if (!j.position || !j.url) continue;\n  out.push({ json: {\n    title: j.position,\n    company: j.company || '',\n    location: j.location || 'Remote',\n    url: j.apply_url || j.url,\n    description: strip(j.description).slice(0, 4000),\n    links: links(j.description),\n    applyEmail: '',\n    source: 'remoteok',\n    postedAt: iso(j.date || (j.epoch ? Number(j.epoch) * 1000 : '')),\n    isRemote: true,\n    companyWebsite: ''\n  } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "defd3573-3b13-4663-b6ed-f6b5844fd4c8",
+      "name": "Fetch Arbeitnow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        2096,
+        576
+      ],
+      "parameters": {
+        "url": "https://www.arbeitnow.com/api/job-board-api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; JobSearchWorkflow/1.0)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "7d0e8ced-e2e2-40be-8b87-69abca47daf9",
+      "name": "Normalize Arbeitnow",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        2320,
+        576
+      ],
+      "parameters": {
+        "jsCode": "\nfunction decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction links(html) { const out = []; const re = /href=[\"']([^\"']+)[\"']/gi; let m; while ((m = re.exec(String(html || ''))) && out.length < 15) out.push(decode(m[1])); return out; }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } }\n\nconst out = [];\nfor (const res of $input.all()) {\n  for (const j of (res.json && res.json.data) || []) {\n    const html = decode(j.description);\n    out.push({ json: {\n      title: j.title || '',\n      company: j.company_name || '',\n      location: j.remote ? ('Remote' + (j.location ? ', ' + j.location : '')) : (j.location || ''),\n      url: j.url || '',\n      description: strip(html).slice(0, 4000),\n      links: links(html),\n      applyEmail: '',\n      source: 'arbeitnow',\n      postedAt: iso(j.created_at ? Number(j.created_at) * 1000 : ''),\n      isRemote: j.remote === true,\n      companyWebsite: ''\n    } });\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "aac92f54-0863-4371-a1ca-fc6fb5eef662",
+      "name": "List WWR Feeds",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        768
+      ],
+      "parameters": {
+        "jsCode": "// The all-jobs feed plus each category that fits the chosen titles. Verify Jobs filters by title.\nconst ctx = $('Search Context').first().json;\nconst roles = (ctx.roles || []).join(' | ').toLowerCase();\nconst CATS = [\n  [/front[\\s-]?end|react|vue|angular|web/, 'remote-front-end-programming-jobs'],\n  [/back[\\s-]?end|node|python|golang|ruby|php|java|api/, 'remote-back-end-programming-jobs'],\n  [/full[\\s-]?stack|software|engineer|developer|programmer/, 'remote-full-stack-programming-jobs'],\n  [/dev[\\s-]?ops|sre|sysadmin|cloud|infrastructure|platform|security/, 'remote-devops-sysadmin-jobs'],\n  [/design|ux|ui/, 'remote-design-jobs'],\n  [/product/, 'remote-product-jobs'],\n  [/data|analyst|qa|test|machine learning|scien/, 'all-other-remote-jobs']\n];\nconst urls = ['https://weworkremotely.com/remote-jobs.rss'];\nCATS.forEach(function (c) { if (c[0].test(roles)) urls.push('https://weworkremotely.com/categories/' + c[1] + '.rss'); });\nreturn urls.map(function (url) { return { json: { url: url } }; });"
+      }
+    },
+    {
+      "id": "d2479627-8605-4f3e-8d0c-4be123f821d6",
+      "name": "Read We Work Remotely RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2096,
+        768
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "customFields": "region"
+        }
+      }
+    },
+    {
+      "id": "dd918b89-98d8-4e0d-bb9a-96f84bc94902",
+      "name": "Normalize WWR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        2320,
+        768
+      ],
+      "parameters": {
+        "jsCode": "\nfunction decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction links(html) { const out = []; const re = /href=[\"']([^\"']+)[\"']/gi; let m; while ((m = re.exec(String(html || ''))) && out.length < 15) out.push(decode(m[1])); return out; }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } }\n\nconst out = [];\nfor (const res of $input.all()) {\n  const j = res.json || {};\n  if (!j.link || !j.title) continue;\n  const t = String(j.title);\n  const idx = t.indexOf(': ');\n  const html = String(j.content || j['content:encoded'] || j.description || '');\n  const site = /URL:<\\/strong>\\s*<a href=\"([^\"]+)\"/i.exec(html);\n  out.push({ json: {\n    title: idx > 0 ? t.slice(idx + 2) : t,\n    company: idx > 0 ? t.slice(0, idx) : '',\n    location: j.region || 'Remote',\n    url: j.link,\n    description: strip(html).slice(0, 4000),\n    links: links(html),\n    applyEmail: '',\n    source: 'weworkremotely',\n    postedAt: iso(j.isoDate || j.pubDate),\n    isRemote: true,\n    companyWebsite: site ? decode(site[1]) : ''\n  } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "47fa30ea-c717-498b-82d7-2a71cbcd35f4",
+      "name": "Read Jobberman RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        2096,
+        960
+      ],
+      "parameters": {
+        "url": "https://www.jobberman.com/rss-listings.xml",
+        "options": {}
+      }
+    },
+    {
+      "id": "432cb6db-4589-4bc0-acc4-ed162306e898",
+      "name": "Normalize Jobberman",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "alwaysOutputData": true,
+      "position": [
+        2320,
+        960
+      ],
+      "parameters": {
+        "jsCode": "\nfunction decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction links(html) { const out = []; const re = /href=[\"']([^\"']+)[\"']/gi; let m; while ((m = re.exec(String(html || ''))) && out.length < 15) out.push(decode(m[1])); return out; }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } }\n\nconst out = [];\nfor (const res of $input.all()) {\n  const j = res.json || {};\n  if (!j.link || !j.title) continue;\n  out.push({ json: {\n    title: String(j.title),\n    company: String(j.creator || j.author || ''),\n    location: /remote/i.test(String(j.title)) ? 'Remote, Nigeria' : 'Nigeria',\n    url: j.link,\n    description: strip(j.content || j.contentSnippet || '').slice(0, 4000),\n    links: links(j.content || ''),\n    applyEmail: '',\n    source: 'jobberman',\n    postedAt: iso(j.isoDate || j.pubDate),\n    isRemote: /remote/i.test(String(j.title)),\n    companyWebsite: ''\n  } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "2a9c7973-6e93-4221-af92-e126b2165870",
+      "name": "Verify Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2816,
+        672
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Search Context').first().json;\nconst remoteOnly = ctx.remoteOnly === true;\n// Countries or cities the person chose. Empty means anywhere in the world.\nconst places = (ctx.locations || []).map(function (p) { return String(p).toLowerCase().trim(); }).filter(Boolean);\nconst PLACE_ALIAS = {\n  uk: ['united kingdom', 'england', 'scotland', 'wales', 'britain'], 'united kingdom': ['uk', 'england', 'britain'],\n  us: ['united states', 'usa'], usa: ['united states', 'us'], 'united states': ['usa', 'us'], america: ['united states', 'usa'],\n  uae: ['united arab emirates', 'dubai', 'abu dhabi'], 'united arab emirates': ['uae', 'dubai', 'abu dhabi'],\n  netherlands: ['holland'], 'south africa': ['za']\n};\nfunction words(s) { return ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }\nfunction inPlace(text) {\n  const t = words(text);\n  return places.some(function (p) {\n    return [p].concat(PLACE_ALIAS[p] || []).some(function (a) { return t.indexOf(words(a)) !== -1; });\n  });\n}\nconst MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;\nconst MAX_JOBS = 40;\nconst now = Date.now();\n\nconst BANNED = ['linkedin.com', 'indeed.com', 'glassdoor.com'];\nconst AGGREGATORS = ['remotive.com', 'remoteok.com', 'remoteok.io', 'arbeitnow.com', 'weworkremotely.com', 'jobberman.com', 'google.com', 'rapidapi.com', 'ziprecruiter.com', 'talent.com', 'jooble.org', 'adzuna.com', 'simplyhired.com', 'monster.com', 'lever.co', 'greenhouse.io', 'workable.com', 'ashbyhq.com', 'smartrecruiters.com', 'recruitee.com', 'bamboohr.com', 'breezy.hr', 'myworkdayjobs.com', 'teamtailor.com', 'jobvite.com', 'applytojob.com', 'workdayjobs.com'].concat(BANNED);\nconst NOISE = ['twitter.com', 'x.com', 'facebook.com', 'instagram.com', 'youtube.com', 'tiktok.com', 't.co', 'bit.ly', 'medium.com', 'imgix.net', 'cloudfront.net', 'amazonaws.com', 'googleusercontent.com', 'gstatic.com', 'wp.com', 'gravatar.com', 'w3.org', 'schema.org'];\nconst FREEMAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'aol.com', 'proton.me', 'protonmail.com', 'ymail.com', 'live.com', 'mail.com'];\n\n// No URL global in the n8n Code sandbox: parse with regex.\nfunction host(u) {\n  const m = /^https?:\\/\\/(?:[^@\\/?#]*@)?([^\\/?#:]+)/i.exec(String(u || '').trim());\n  return m ? m[1].toLowerCase().replace(/^www\\./, '') : '';\n}\nfunction inList(h, list) { return list.some(function (d) { return h === d || h.endsWith('.' + d); }); }\nfunction usable(h) { return !!h && h.indexOf('.') > 0 && !inList(h, AGGREGATORS) && !inList(h, NOISE); }\nfunction cleanUrl(u) {\n  let s = String(u || '').trim();\n  if (!/^https?:\\/\\/[^\\/?#\\s]+/i.test(s)) return '';\n  s = s.split('#')[0];\n  const q = s.indexOf('?');\n  if (q === -1) return s;\n  const kept = s.slice(q + 1).split('&').filter(function (p) {\n    const k = p.split('=')[0];\n    return p && !/^utm_|^ref$|^source$/i.test(k);\n  });\n  return s.slice(0, q) + (kept.length ? '?' + kept.join('&') : '');\n}\n\n// Any job title works. Words are compared after joining common spellings, with a few synonyms.\nfunction norm(s) {\n  return String(s || '').toLowerCase()\n    .replace(/front[\\s-]?end/g, 'frontend').replace(/back[\\s-]?end/g, 'backend').replace(/full[\\s-]?stack/g, 'fullstack')\n    .replace(/dev[\\s-]?ops/g, 'devops').replace(/quality assurance/g, 'qa').replace(/machine learning/g, 'ml')\n    .replace(/user experience/g, 'ux').replace(/user interface/g, 'ui');\n}\nconst SYN = {\n  engineer: ['engineer', 'developer', 'dev', 'programmer'], developer: ['developer', 'engineer', 'dev', 'programmer'],\n  dev: ['dev', 'developer', 'engineer'], programmer: ['programmer', 'developer', 'engineer'],\n  qa: ['qa', 'test', 'tester', 'sdet', 'quality'], tester: ['tester', 'test', 'qa', 'sdet'],\n  devops: ['devops', 'sre', 'site reliability', 'platform engineer'], sre: ['sre', 'site reliability', 'devops'],\n  designer: ['designer', 'design'], analyst: ['analyst', 'analytics'], scientist: ['scientist', 'science'],\n  ml: ['ml', 'machine learning', 'ai'], security: ['security', 'cyber', 'appsec'], manager: ['manager', 'owner', 'lead']\n};\nconst GENERIC = ['senior', 'junior', 'lead', 'mid', 'level', 'remote', 'the', 'and', 'for', 'of', 'principal', 'staff', 'sr', 'jr', 'i', 'ii', 'iii'];\nconst matchers = (ctx.roles || []).map(function (r) {\n  const ws = norm(r).split(/[^a-z0-9+#.]+/).filter(function (w) { return w.length > 1 && GENERIC.indexOf(w) === -1; });\n  return function (t) {\n    const lt = norm(t);\n    return ws.length > 0 && ws.every(function (w) { return (SYN[w] || [w]).some(function (s) { return lt.indexOf(s) !== -1; }); });\n  };\n});\n\nconst EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi;\nconst HIRING = /job|career|hr|recruit|apply|hiring|talent|people|resume|cv/i;\nfunction findEmail(job, domain) {\n  const found = [];\n  (job.links || []).forEach(function (l) { if (/^mailto:/i.test(l)) found.push(l.replace(/^mailto:/i, '').split('?')[0]); });\n  (String(job.description || '').match(EMAIL_RE) || []).forEach(function (e) { found.push(e); });\n  for (const raw of found) {\n    const e = String(raw).trim().toLowerCase().replace(/\\.$/, '');\n    if (!/^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e)) continue;\n    if (/noreply|no-reply|donotreply|privacy|example\\.|\\.png$|\\.jpg$/.test(e)) continue;\n    const local = e.split('@')[0];\n    const ed = e.split('@')[1];\n    if (HIRING.test(local) || (domain && (ed === domain || ed.endsWith('.' + domain)))) return e;\n  }\n  return '';\n}\nfunction findDomain(job, email) {\n  const site = host(job.companyWebsite || '');\n  if (usable(site)) return site;\n  if (email) { const ed = email.split('@')[1]; if (usable(ed) && !inList(ed, FREEMAIL)) return ed; }\n  for (const l of job.links || []) { const h = host(l); if (usable(h)) return h; }\n  const fromUrl = host(job.url || '');\n  return usable(fromUrl) ? fromUrl : '';\n}\n\nconst seenUrl = {};\nconst seenKey = {};\nconst kept = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  if (!j.url || !j.title || !j.company) continue;\n  const url = cleanUrl(j.url);\n  if (!url || inList(host(url), BANNED)) continue;\n  if (!matchers.some(function (fn) { return fn(String(j.title)); })) continue;\n  const posted = new Date(j.postedAt || '').getTime();\n  if (!posted || isNaN(posted) || now - posted > MAX_AGE_MS) continue;\n  const where = (String(j.title) + ' ' + String(j.location || '')).toLowerCase();\n  const looksRemote = j.isRemote === true || /remote|anywhere|worldwide|work from home|distributed/.test(where);\n  const onsite = /hybrid|on-site|onsite|in-office/.test(where);\n  if (remoteOnly && (!looksRemote || onsite)) continue;\n  const openToAll = looksRemote && /worldwide|anywhere|global|work from anywhere/.test(where);\n  if (places.length && !inPlace(j.location) && !inPlace(j.title) && !openToAll) continue;\n  const domain0 = findDomain(j, '');\n  const email = findEmail(j, domain0);\n  const domain = domain0 || findDomain(j, email);\n  if (!domain) continue;\n  const urlKey = url.toLowerCase().replace(/^https?:\\/\\//, '').replace(/\\/$/, '');\n  const pairKey = (String(j.company) + '|' + String(j.title)).toLowerCase().replace(/[^a-z0-9|]+/g, '');\n  if (seenUrl[urlKey] || seenKey[pairKey]) continue;\n  seenUrl[urlKey] = true;\n  seenKey[pairKey] = true;\n  kept.push({ json: {\n    searchId: ctx.searchId,\n    title: String(j.title).slice(0, 200),\n    company: String(j.company).slice(0, 200),\n    location: String(j.location || 'Remote').slice(0, 200),\n    url: url,\n    description: String(j.description || '').slice(0, 4000),\n    applyEmail: email,\n    source: j.source,\n    postedAt: new Date(posted).toISOString(),\n    companyDomain: domain\n  } });\n}\nkept.sort(function (a, b) { return b.json.postedAt.localeCompare(a.json.postedAt); });\nreturn kept.slice(0, MAX_JOBS);\n"
+      }
+    },
+    {
+      "id": "1caa7eb7-7b59-40e9-86dc-87b97eb69af3",
+      "name": "Check Link Is Live",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
+      "position": [
+        3040,
+        672
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 300
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 10
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 10000
+        }
+      }
+    },
+    {
+      "id": "99741fd9-8e23-4365-8583-d1ece1725f6c",
+      "name": "Keep Live Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3264,
+        672
+      ],
+      "parameters": {
+        "jsCode": "const out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const status = Number((items[i].json && items[i].json.statusCode) || 0);\n  const alive = (status >= 200 && status < 400) || [401, 403, 405, 429].indexOf(status) !== -1;\n  if (!alive) continue;\n  const job = $('Verify Jobs').itemMatching(i).json;\n  out.push({ json: Object.assign({}, job, { linkStatus: status }) });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "7b93d537-6a70-4384-8bce-d64e4bc5c8fe",
+      "name": "Score Job Fit (AI)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "retryOnFail": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        3488,
+        672
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Job title: {{ $json.title }}\nCompany: {{ $json.company }} ({{ $json.companyDomain }})\nLocation: {{ $json.location }}\nPosted: {{ $json.postedAt }}\n\nJob description:\n{{ $json.description }}",
+        "hasOutputParser": false,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You screen job listings for one candidate. Score how well each job fits the candidate from 0 to 100, judging skills, seniority, domain and the candidate preferences below. 85 or more means a strong fit worth applying to today; 70 to 84 a reasonable fit; below 70 a weak fit.\n\nReply with JSON only, no other text: {\"score\": <integer 0-100>, \"reason\": \"<one sentence under 25 words naming the main match or gap>\"}\n\nCandidate preferences: roles {{ $(\"Search Context\").first().json.roles.join(\", \") }}; places {{ ($(\"Search Context\").first().json.locations || []).length ? $(\"Search Context\").first().json.locations.join(\", \") : \"anywhere in the world\" }}; {{ $(\"Search Context\").first().json.remoteOnly ? \"remote only\" : \"remote, hybrid or on-site\" }}.\n\nCandidate CV:\n{{ $(\"Store CV Text\").first().json.cvText }}"
+            }
+          ]
+        },
+        "batching": {
+          "batchSize": 5
+        }
+      }
+    },
+    {
+      "id": "7b93d537-6a70-4384-8bce-d64e4bc50e11",
+      "name": "Score Model (OpenRouter)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        3388,
+        892
+      ],
+      "parameters": {
+        "model": "anthropic/claude-haiku-5.5",
+        "options": {
+          "maxTokens": 2000,
+          "temperature": 1,
+          "reasoningEffort": "low"
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "8UnZNiMnSCjP0yNv",
+          "name": "OPENROUTER_API_KEY"
+        }
+      }
+    },
+    {
+      "id": "aaed3387-f1e0-4334-9c9c-18dda9386216",
+      "name": "Keep Scores 70+",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        672
+      ],
+      "parameters": {
+        "jsCode": "const out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  const text = (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  let score = NaN;\n  let reason = '';\n  try {\n    const p = JSON.parse(m ? m[0] : text);\n    score = Math.max(0, Math.min(100, Math.round(Number(p.score))));\n    reason = String(p.reason || '').slice(0, 300);\n  } catch (e) { continue; }\n  if (!Number.isFinite(score) || score < 70) continue;\n  const job = $('Keep Live Jobs').itemMatching(i).json;\n  out.push({ json: Object.assign({}, job, { score: score, reason: reason }) });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "57a92213-1b8a-4570-ac4e-8b4e5319ddf7",
+      "name": "Upsert Job",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        4064,
+        672
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO jobs (search_id, title, company, location, score, reason, url, source, apply_email, posted_at, status)\nVALUES ($1::uuid, $2, $3, $4, $5::int, $6, $7, $8, NULLIF($9, ''), NULLIF($10, '')::timestamptz, 'new')\nON CONFLICT (search_id, url) DO UPDATE SET\n  title = EXCLUDED.title,\n  company = EXCLUDED.company,\n  location = EXCLUDED.location,\n  score = EXCLUDED.score,\n  reason = EXCLUDED.reason,\n  source = EXCLUDED.source,\n  apply_email = COALESCE(EXCLUDED.apply_email, jobs.apply_email),\n  posted_at = COALESCE(EXCLUDED.posted_at, jobs.posted_at),\n  updated_at = now()\nRETURNING id, (xmax = 0) AS inserted",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [$json.searchId, $json.title, $json.company, $json.location, $json.score, $json.reason, $json.url, $json.source, $json.applyEmail || \"\", $json.postedAt || \"\"] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "uWUW0amy0juwNFZp",
+          "name": "Job Search Postgres (Coolify)"
+        }
+      }
+    },
+    {
+      "id": "1adf4a23-727c-49b5-b823-74ff8fe3a6c9",
+      "name": "Attach Job IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4288,
+        672
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map(function (r, i) {\n  const job = $('Keep Scores 70+').itemMatching(i).json;\n  return { json: Object.assign({}, job, { jobId: r.json.id, isNew: r.json.inserted === true }) };\n});"
+      }
+    },
+    {
+      "id": "a9188d25-6ee4-4155-bf54-7baeaa7a74ab",
+      "name": "Build Digest Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        512
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Search Context').first().json;\nfunction esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nconst jobs = $input.all().map(function (i) { return i.json; }).sort(function (a, b) { return b.score - a.score; });\nconst cell = 'padding:10px 12px;border-bottom:1px solid #DCEBF5;vertical-align:top;';\nconst rows = jobs.map(function (j) {\n  const bg = j.score >= 85 ? '#F5E663' : '#DCEBF5';\n  return '<tr>' +\n    '<td style=\"' + cell + '\"><a href=\"' + esc(j.url) + '\" style=\"color:#0B1F3A;font-weight:600;\">' + esc(j.title) + '</a>' +\n    '<div style=\"color:#4A6584;font-size:13px;margin-top:3px;\">' + esc(j.reason) + '</div></td>' +\n    '<td style=\"' + cell + 'color:#13294B;\">' + esc(j.company) + '</td>' +\n    '<td style=\"' + cell + 'text-align:center;\"><span style=\"display:inline-block;min-width:36px;padding:3px 8px;border-radius:999px;background:' + bg + ';color:#0B1F3A;font-weight:700;\">' + j.score + '</span></td>' +\n    '</tr>';\n}).join('');\nconst html = '<div style=\"font-family:Arial,Helvetica,sans-serif;color:#13294B;max-width:680px;\">' +\n  '<h2 style=\"color:#0B1F3A;margin:0 0 6px;\">' + jobs.length + ' job ' + (jobs.length === 1 ? 'match' : 'matches') + ' scored 70+</h2>' +\n  '<p style=\"margin:0 0 16px;\">' + esc((ctx.roles || []).join(', ')) + ' roles ' + ((ctx.locations || []).length ? 'in ' + esc(ctx.locations.join(', ')) : 'anywhere in the world') + (ctx.remoteOnly ? ' (remote only)' : '') + ', scored against your CV. Highest scores first.</p>' +\n  '<table style=\"border-collapse:collapse;width:100%;\"><thead><tr style=\"background:#0B1F3A;color:#FFFFFF;text-align:left;\">' +\n  '<th style=\"padding:10px 12px;\">Role</th><th style=\"padding:10px 12px;\">Company</th><th style=\"padding:10px 12px;\">Score</th></tr></thead>' +\n  '<tbody>' + rows + '</tbody></table>' +\n  '<p style=\"margin-top:16px;color:#4A6584;font-size:13px;\">Search ID ' + esc(ctx.searchId) + '</p></div>';\nreturn [{ json: { subject: 'Your job matches: ' + jobs.length + ' roles scored 70+', html: html, count: jobs.length } }];"
+      }
+    },
+    {
+      "id": "20fb6f06-876e-466d-b08e-ffe61eb573a8",
+      "name": "Send Digest Email",
+      "webhookId": "6d6936b7-8d4b-45cd-b857-29a29fd896db",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        3344,
+        512
+      ],
+      "parameters": {
+        "sendTo": "={{ $(\"Search Context\").first().json.email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "7a1bb18c-c68a-43a3-ab54-324f64dc576e",
+      "name": "New Jobs With Apply Email",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        704
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.applyEmail }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.isNew }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "49043abd-9aad-4dee-bd68-b0e6455e593b",
+      "name": "Draft Application Email (AI)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "retryOnFail": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        3344,
+        704
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write the application email for this job.\n\nJob title: {{ $json.title }}\nCompany: {{ $json.company }} ({{ $json.companyDomain }})\nLocation: {{ $json.location }}\nScreening note: {{ $json.reason }}\n\nJob description:\n{{ $json.description }}",
+        "hasOutputParser": false,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "=You write short job application emails for the candidate described below. Use only facts that appear in the CV; never invent experience, numbers or links. No placeholders in square brackets. 120 to 180 words, plain text, no markdown, first person, warm and specific to the role. Say that the CV is attached. End with the candidate name.\n\nReply with JSON only, no other text: {\"subject\": \"<under 80 characters>\", \"body\": \"<the email text, with \\n for line breaks>\"}\n\nCandidate name: {{ $(\"Search Context\").first().json.name }}\nCandidate email: {{ $(\"Search Context\").first().json.email }}\n\nCandidate CV:\n{{ $(\"Store CV Text\").first().json.cvText }}"
+            }
+          ]
+        },
+        "batching": {
+          "batchSize": 5
+        }
+      }
+    },
+    {
+      "id": "49043abd-9aad-4dee-bd68-b0e6455e0e11",
+      "name": "Draft Model (OpenRouter)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        3244,
+        924
+      ],
+      "parameters": {
+        "model": "anthropic/claude-sonnet-5.5",
+        "options": {
+          "maxTokens": 2000,
+          "temperature": 1,
+          "reasoningEffort": "low"
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "8UnZNiMnSCjP0yNv",
+          "name": "OPENROUTER_API_KEY"
+        }
+      }
+    },
+    {
+      "id": "a66cd98d-fce7-4b8f-ab05-4526f7c12fea",
+      "name": "Parse Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3696,
+        704
+      ],
+      "parameters": {
+        "jsCode": "const out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  const text = (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  let draft;\n  try { draft = JSON.parse(m ? m[0] : text); } catch (e) { continue; }\n  if (!draft || !draft.subject || !draft.body) continue;\n  const job = $('New Jobs With Apply Email').itemMatching(i).json;\n  out.push({ json: {\n    jobId: job.jobId,\n    jobTitle: job.title,\n    company: job.company,\n    jobUrl: job.url,\n    score: job.score,\n    toEmail: job.applyEmail,\n    subject: String(draft.subject).slice(0, 200),\n    body: String(draft.body).slice(0, 5000)\n  } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "8f621516-8f25-4769-b657-3c57bd6ffcf6",
+      "name": "Save Draft Application",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3920,
+        704
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO applications (job_id, status, to_email, subject, body)\nVALUES ($1::uuid, 'drafted', $2, $3, $4)\nRETURNING id",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [$json.jobId, $json.toEmail, $json.subject, $json.body] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "uWUW0amy0juwNFZp",
+          "name": "Job Search Postgres (Coolify)"
+        }
+      }
+    },
+    {
+      "id": "ec407fbb-a133-4f39-b265-a63be9d08b9a",
+      "name": "Prepare Approval Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4144,
+        704
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Search Context').first().json;\nreturn $input.all().map(function (r, i) {\n  const draft = $('Parse Draft').itemMatching(i).json;\n  return { json: Object.assign({}, draft, {\n    applicationId: r.json.id,\n    cvKey: ctx.cvKey,\n    approverEmail: ctx.email,\n    candidateName: ctx.name\n  }) };\n});"
+      }
+    },
+    {
+      "id": "132e2609-70ad-4d22-844f-dacbe0abb863",
+      "name": "Start Approval For Each Draft",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4368,
+        704
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $workflow.id }}"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
+    },
+    {
+      "id": "afbb1fc0-8fc7-45ed-ae97-bec486a25e0a",
+      "name": "When Run By This Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        1184
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "cf539d9e-fc0f-4050-929d-204592ab87d3",
+      "name": "Ask Me To Approve",
+      "webhookId": "35e286f7-2f4f-4aa0-84b8-a33777741fc0",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        1312
+      ],
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "={{ $json.approverEmail }}",
+        "subject": "=Approve application: {{ $json.jobTitle }} at {{ $json.company }} (score {{ $json.score }})",
+        "message": "=<p><strong>{{ $json.jobTitle }}</strong> at {{ $json.company }}, match score {{ $json.score }}.<br><a href=\"{{ $json.jobUrl }}\">Open the job post</a></p><p>If you approve, this email goes to <strong>{{ $json.toEmail }}</strong> with your CV attached.</p><p><strong>Subject:</strong> {{ $json.subject }}</p><div style=\"white-space:pre-wrap;border-left:3px solid #0B1F3A;padding-left:12px;\">{{ $json.body }}</div>",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve and send"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 7,
+              "resumeUnit": "days"
+            }
+          },
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "659e7a56-7ff7-477a-9060-6e60ec9b57b1",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        1312
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ec8d2680-9c3a-4fe9-9915-dae2bf1124ae",
+      "name": "Mark Approved",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        944,
+        1312
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE applications SET status = 'approved', updated_at = now() WHERE id = $1::uuid RETURNING id",
+        "options": {
+          "queryReplacement": "={{ $(\"When Run By This Workflow\").first().json.applicationId }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "uWUW0amy0juwNFZp",
+          "name": "Job Search Postgres (Coolify)"
+        }
+      }
+    },
+    {
+      "id": "187c13c0-4a2d-444a-ab2e-0fed95422816",
+      "name": "Download CV For Attachment",
+      "type": "n8n-nodes-base.s3",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        1312
+      ],
+      "parameters": {
+        "bucketName": "job-search-cvs",
+        "fileKey": "={{ $(\"When Run By This Workflow\").first().json.cvKey }}"
+      },
+      "credentials": {
+        "s3": {
+          "id": "lnLeFnsleOi7cQuE",
+          "name": "Cloudflare R2 (read-only)"
+        }
+      }
+    },
+    {
+      "id": "c544a513-3f84-4798-a2d9-1cc447a41501",
+      "name": "Name CV File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        1312
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const t = $('When Run By This Workflow').first().json;\nconst ext = String(t.cvKey || '').split('.').pop() || 'pdf';\nconst safe = String(t.candidateName || 'Candidate').replace(/[^A-Za-z0-9 .-]+/g, '').trim() || 'Candidate';\nif ($input.item.binary && $input.item.binary.data) {\n  $input.item.binary.data.fileName = safe + ' - CV.' + ext;\n}\nreturn $input.item;"
+      }
+    },
+    {
+      "id": "68bc94a9-ae63-4f1d-aa99-090fc241fe57",
+      "name": "Send Application",
+      "webhookId": "2e03f711-19bb-47e3-b5b6-28829ea5df72",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1616,
+        1312
+      ],
+      "parameters": {
+        "sendTo": "={{ $(\"When Run By This Workflow\").first().json.toEmail }}",
+        "subject": "={{ $(\"When Run By This Workflow\").first().json.subject }}",
+        "emailType": "text",
+        "message": "={{ $(\"When Run By This Workflow\").first().json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          },
+          "senderName": "={{ $(\"When Run By This Workflow\").first().json.candidateName }}",
+          "replyTo": "={{ $(\"When Run By This Workflow\").first().json.approverEmail }}"
+        }
+      }
+    },
+    {
+      "id": "bbf04663-b3a7-426b-a3bf-41df2a542cd2",
+      "name": "Mark Sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1840,
+        1312
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH a AS (\n  UPDATE applications SET status = 'sent', sent_at = now(), updated_at = now()\n  WHERE id = $1::uuid RETURNING job_id\n)\nUPDATE jobs SET status = 'applied', updated_at = now() WHERE id IN (SELECT job_id FROM a) RETURNING id",
+        "options": {
+          "queryReplacement": "={{ $(\"When Run By This Workflow\").first().json.applicationId }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "uWUW0amy0juwNFZp",
+          "name": "Job Search Postgres (Coolify)"
+        }
+      }
+    },
+    {
+      "id": "f194e93d-4bfe-44f3-84c2-5c0e9f1a9858",
+      "name": "Sticky Note e372d8e6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2112,
+        1312
+      ],
+      "parameters": {
+        "content": "## Before the first run\n1. Credentials on this n8n (Coolify): **Job Search Postgres (Coolify)**, **OPENROUTER_API_KEY**, **Cloudflare R2 (read-only)** are set. Still needed: **RapidAPI (JSearch)** (header auth, `X-RapidAPI-Key`) on Fetch JSearch, and **Gmail** on the three Gmail nodes.\n2. Publish the workflow and paste the production webhook URL into `N8N_WEBHOOK_URL` for the Next.js app.\n\nSearches take free job titles (mostly tech) and free places (countries or cities); no places means anywhere in the world. Remote only is opt-in.\nJSearch gets one query per title and place (max 12 per run); a known place also sets its country code.\n\n**Daily 07:00 (Lagos):** loads each person's newest search and runs them one after another (Run Each Search calls this workflow; Run A Search? sends it into the normal search path). The same trigger also starts each approval email. Jobs are stored once per search.",
+        "color": 4
+      }
+    },
+    {
+      "id": "c7bd6f70-c213-4f91-9748-f8eec08afe19",
+      "name": "Fetch JSearch",
+      "disabled": false,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
+      "position": [
+        2096,
+        0
+      ],
+      "parameters": {
+        "url": "https://jsearch.p.rapidapi.com/search-v2",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "jsearch.p.rapidapi.com"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1200
+            }
+          },
+          "timeout": 90000
+        },
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.params) }}"
+      }
+    },
+    {
+      "id": "052cee08-c599-4e9f-9b49-b4e403948333",
+      "name": "Load Search Row",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        896,
+        384
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, name, email, cv_key, roles, locations, remote_only FROM searches WHERE id = $1::uuid",
+        "options": {
+          "queryReplacement": "={{ $json.searchId }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "uWUW0amy0juwNFZp",
+          "name": "Job Search Postgres (Coolify)"
+        }
+      }
+    },
+    {
+      "id": "c266d5c7-dd64-446b-85ae-7aad52e58172",
+      "name": "Check Unreadable Scores",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        1500
+      ],
+      "parameters": {
+        "jsCode": "// Runs after the main branch, so readable jobs are still saved and emailed.\n// Fails the execution when any Claude reply had no usable score.\nconst items = $input.all();\nconst bad = [];\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  const text = (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  let score = NaN;\n  try { score = Math.round(Number(JSON.parse(m ? m[0] : text).score)); } catch (e) {}\n  if (Number.isFinite(score)) continue;\n  const job = $('Keep Live Jobs').itemMatching(i).json;\n  const why = r.error ? String(r.error.message || r.error).slice(0, 120) : 'no usable score in reply';\n  bad.push(job.title + ' at ' + job.company + ' (' + why + ')');\n}\nif (bad.length > 0) {\n  throw new Error(bad.length + ' of ' + items.length + ' jobs were not scored: ' + bad.join('; '));\n}\nreturn [];"
+      }
+    },
+    {
+      "id": "1c5c3430-a336-49f7-a69c-c8b73f6f63d1",
+      "name": "Run Each Search",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "onError": "continueRegularOutput",
+      "position": [
+        1120,
+        768
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $workflow.id }}"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "7ca7f784-f584-458c-bd58-877a37c1a31f",
+      "name": "Run A Search?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        1184
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "27f80c6b-2711-4b41-98bb-0d7689c63b49",
+              "leftValue": "={{ $json.action ?? '' }}",
+              "rightValue": "runSearch",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Landing Page Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Webhook Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Webhook Input": {
+      "main": [
+        [
+          {
+            "node": "Valid Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Request?": {
+      "main": [
+        [
+          {
+            "node": "Respond Started",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Bad Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Started": {
+      "main": [
+        [
+          {
+            "node": "Load Search Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Context": {
+      "main": [
+        [
+          {
+            "node": "Has CV Link?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 07:00 Lagos": {
+      "main": [
+        [
+          {
+            "node": "Load Searches To Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Searches To Run": {
+      "main": [
+        [
+          {
+            "node": "Run Each Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has CV Link?": {
+      "main": [
+        [
+          {
+            "node": "Download CV From Link",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download CV From R2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CV From Link": {
+      "main": [
+        [
+          {
+            "node": "Detect CV Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect CV Type": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unzip DOCX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CV From R2": {
+      "main": [
+        [
+          {
+            "node": "Detect CV Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Store CV Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store CV Text": {
+      "main": [
+        [
+          {
+            "node": "CV Has Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unzip DOCX": {
+      "main": [
+        [
+          {
+            "node": "Read DOCX Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read DOCX Text": {
+      "main": [
+        [
+          {
+            "node": "Store CV Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CV Has Text": {
+      "main": [
+        [
+          {
+            "node": "Build JSearch Queries",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Role Searches",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Arbeitnow",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "List WWR Feeds",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Jobberman RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build JSearch Queries": {
+      "main": [
+        [
+          {
+            "node": "Fetch JSearch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize JSearch": {
+      "main": [
+        [
+          {
+            "node": "All Job Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All Job Sources": {
+      "main": [
+        [
+          {
+            "node": "Verify Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Role Searches": {
+      "main": [
+        [
+          {
+            "node": "Fetch Remotive",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch RemoteOK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Remotive": {
+      "main": [
+        [
+          {
+            "node": "Normalize Remotive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Remotive": {
+      "main": [
+        [
+          {
+            "node": "All Job Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fetch RemoteOK": {
+      "main": [
+        [
+          {
+            "node": "Normalize RemoteOK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize RemoteOK": {
+      "main": [
+        [
+          {
+            "node": "All Job Sources",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Fetch Arbeitnow": {
+      "main": [
+        [
+          {
+            "node": "Normalize Arbeitnow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Arbeitnow": {
+      "main": [
+        [
+          {
+            "node": "All Job Sources",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "List WWR Feeds": {
+      "main": [
+        [
+          {
+            "node": "Read We Work Remotely RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read We Work Remotely RSS": {
+      "main": [
+        [
+          {
+            "node": "Normalize WWR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize WWR": {
+      "main": [
+        [
+          {
+            "node": "All Job Sources",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Read Jobberman RSS": {
+      "main": [
+        [
+          {
+            "node": "Normalize Jobberman",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Jobberman": {
+      "main": [
+        [
+          {
+            "node": "All Job Sources",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "Verify Jobs": {
+      "main": [
+        [
+          {
+            "node": "Check Link Is Live",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Link Is Live": {
+      "main": [
+        [
+          {
+            "node": "Keep Live Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Live Jobs": {
+      "main": [
+        [
+          {
+            "node": "Score Job Fit (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Job Fit (AI)": {
+      "main": [
+        [
+          {
+            "node": "Keep Scores 70+",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check Unreadable Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Scores 70+": {
+      "main": [
+        [
+          {
+            "node": "Upsert Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Job": {
+      "main": [
+        [
+          {
+            "node": "Attach Job IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Job IDs": {
+      "main": [
+        [
+          {
+            "node": "Build Digest Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "New Jobs With Apply Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest Email": {
+      "main": [
+        [
+          {
+            "node": "Send Digest Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Jobs With Apply Email": {
+      "main": [
+        [
+          {
+            "node": "Draft Application Email (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Application Email (AI)": {
+      "main": [
+        [
+          {
+            "node": "Parse Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Draft": {
+      "main": [
+        [
+          {
+            "node": "Save Draft Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Draft Application": {
+      "main": [
+        [
+          {
+            "node": "Prepare Approval Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Approval Requests": {
+      "main": [
+        [
+          {
+            "node": "Start Approval For Each Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Run By This Workflow": {
+      "main": [
+        [
+          {
+            "node": "Run A Search?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Me To Approve": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Mark Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Approved": {
+      "main": [
+        [
+          {
+            "node": "Download CV For Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CV For Attachment": {
+      "main": [
+        [
+          {
+            "node": "Name CV File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Name CV File": {
+      "main": [
+        [
+          {
+            "node": "Send Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Application": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Search Row": {
+      "main": [
+        [
+          {
+            "node": "Search Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch JSearch": {
+      "main": [
+        [
+          {
+            "node": "Normalize JSearch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Model (OpenRouter)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Score Job Fit (AI)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Model (OpenRouter)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft Application Email (AI)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run A Search?": {
+      "main": [
+        [
+          {
+            "node": "Load Search Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Me To Approve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "timezone": "Africa/Lagos",
+    "executionOrder": "v1"
+  }
+}

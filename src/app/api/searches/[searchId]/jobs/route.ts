@@ -16,7 +16,7 @@ export async function GET(
     select: {
       status: true,
       roles: true,
-      regions: true,
+      locations: true,
       remoteOnly: true,
       createdAt: true,
       jobs: {

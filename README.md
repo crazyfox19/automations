@@ -25,8 +25,8 @@ npm run dev                 # http://localhost:3000
 ## How a search flows
 
 1. The browser checks the file (PDF or DOCX, 5 MB at most, real magic bytes) and asks `POST /api/upload-url` for a presigned PUT URL.
-2. The browser uploads the CV straight to R2. Vercel caps function request bodies at 4.5 MB, so the file never passes through the API.
-3. `POST /api/search` checks the object in R2 again (size, type, first bytes), inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, regions, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
+2. The browser uploads the CV straight to R2, so the file never passes through the app server.
+3. `POST /api/search` checks the object in R2 again (size, type, first bytes), inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
 4. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs`.
 
 ## R2 bucket CORS
@@ -36,7 +36,7 @@ The browser uploads directly to R2, so the bucket needs a CORS rule (R2 → buck
 ```json
 [
   {
-    "AllowedOrigins": ["http://localhost:3000", "https://<your-vercel-domain>"],
+    "AllowedOrigins": ["http://localhost:3000", "https://job-search.13.140.216.48.sslip.io"],
     "AllowedMethods": ["PUT"],
     "AllowedHeaders": ["content-type"],
     "MaxAgeSeconds": 3600
@@ -48,22 +48,25 @@ The browser uploads directly to R2, so the bucket needs a CORS rule (R2 → buck
 
 Tables and columns are snake_case and are shared with n8n, so keep them in step with `prisma/schema.prisma`:
 
-- `searches`: id, name, email, cv_key, roles[], regions[], remote_only, status (pending, sent or failed), created_at, updated_at
-- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique), source, apply_email, posted_at, status (new or applied), created_at, updated_at
+- `searches`: id, name, email, cv_key, roles[] (free job titles), locations[] (countries or cities; empty means anywhere), remote_only (default false), status (pending, sent or failed), created_at, updated_at
+- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, posted_at, status (new or applied), created_at, updated_at
 - `applications`: id, job_id → jobs, status (drafted, approved or sent), to_email, subject, body, sent_at, created_at, updated_at
 
 To deploy the schema to a hosted database, run `npm run db:deploy` with `DATABASE_URL` pointing at it. Only migrations are applied; no data is changed.
 
-n8n upserts jobs with `ON CONFLICT (url)`. A job found again by a later search moves to that search's results.
+n8n upserts jobs with `ON CONFLICT (search_id, url)`. Two people's searches can find the same job; each keeps its own row.
+
+Every day at 07:00 (Lagos time) the workflow loads each person's newest search (one per email) and runs them one after another.
+
+## Hosting
+
+The app runs on the self-hosted Coolify server as **job-search** (project `job-search`), built from `main` of this repository with Nixpacks on Node 22, at https://job-search.13.140.216.48.sslip.io. Its environment variables are the six in the table above, set in Coolify. Push to `main`, then redeploy in Coolify.
 
 ## n8n workflow
 
-The workflow is **Job Search + Applications** in n8n Cloud. Before its first run:
+The workflow is **Job Search + Applications** on the self-hosted n8n (Coolify). A copy is in `n8n/job-search-workflow-coolify.json`. Before its first run:
 
-1. Create these credentials in n8n:
-   - **Job Search Postgres (Coolify)**: Postgres, reachable from n8n Cloud, SSL on.
-   - **RapidAPI (JSearch)**: Custom Auth (templated), with the header `X-RapidAPI-Key` set to your key.
-   - **Cloudflare R2 (read-only)**: S3 type, endpoint `https://<account-id>.r2.cloudflarestorage.com`, region `auto`, force path style on, using a read-only R2 token.
-   - Anthropic: the two Claude nodes use n8n's built-in AI credits (**Gateway credits**). Switch them to your own Anthropic credential if you prefer.
-2. Put the bucket name in **Download CV From R2** and **Download CV For Attachment**.
-3. Publish the workflow, then copy the production webhook URL into `N8N_WEBHOOK_URL` (locally and on Vercel).
+1. Credentials already set on the Coolify n8n: **Job Search Postgres (Coolify)**, **OPENROUTER_API_KEY** (the scoring and drafting models go through OpenRouter) and **Cloudflare R2 (read-only)**. Still needed:
+   - **RapidAPI (JSearch)**: Header Auth on **Fetch JSearch**, with the header `X-RapidAPI-Key` set to your key.
+   - **Gmail** on **Send Digest Email**, **Ask Me To Approve** and **Send Application**.
+2. Publish the workflow. `N8N_WEBHOOK_URL` is its production webhook, `<n8n URL>/webhook/job-search`. Until the workflow is published, new searches are saved but marked failed.

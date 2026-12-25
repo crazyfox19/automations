@@ -17,3 +17,12 @@ next-env.d.ts
 # Logs
 npm-debug.log*
 *.log
+
+# n8n data exports (contain personal contact details)
+/n8n/data/
+
+# Design work for the landing page (kept local, not in the public repo)
+/design/
+/automations.pen
+/generated*.png
+/.taste-skill/

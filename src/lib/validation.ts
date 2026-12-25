@@ -9,8 +9,34 @@ export const CV_TYPES = {
 
 export type CvMime = keyof typeof CV_TYPES;
 
-export const PRESET_ROLES = ["Front-end Developer", "Storytelling Designer"] as const;
-export const REGIONS = ["Nigeria", "International"] as const;
+/** Starting chips in the form. People can add any other job title. */
+export const STARTER_ROLES = ["Software Engineer", "Data Analyst"] as const;
+/** Quick picks offered under the job title box. */
+export const SUGGESTED_ROLES = [
+  "Frontend Developer",
+  "Backend Engineer",
+  "Product Designer",
+  "Product Manager",
+  "DevOps Engineer",
+  "QA Engineer",
+  "Data Scientist",
+  "Security Engineer",
+] as const;
+export const MAX_ROLES = 8;
+export const MAX_LOCATIONS = 8;
+
+/** Trims, collapses spaces and drops case-insensitive duplicates. */
+function uniqueText(list: string[]) {
+  const seen = new Set<string>();
+  return list
+    .map((v) => v.trim().replace(/\s+/g, " "))
+    .filter((v) => {
+      const key = v.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
 
 /** Detects PDF ("%PDF-") or DOCX (a ZIP: "PK\x03\x04") from a file's first bytes. */
 export function sniffCvType(bytes: Uint8Array): CvMime | null {
@@ -42,15 +68,17 @@ export const searchSchema = z.object({
   email: z.email("Enter a valid email").max(254),
   cvKey: z.string().regex(/^cvs\/[0-9a-f-]{36}\.(pdf|docx)$/, "Upload your CV again"),
   roles: z
-    .array(z.string().trim().min(2).max(60))
-    .min(1, "Choose at least one role")
-    .max(8)
-    .transform((r) => [...new Set(r)]),
-  regions: z
-    .array(z.enum(REGIONS, { error: "Choose Nigeria, International, or both" }))
-    .min(1, "Choose at least one region")
-    .transform((r) => [...new Set(r)]),
-  remoteOnly: z.boolean(),
+    .array(z.string().trim().min(2, "Job titles need at least 2 letters").max(60))
+    .min(1, "Add at least one job title")
+    .max(MAX_ROLES, `Add up to ${MAX_ROLES} job titles`)
+    .transform(uniqueText),
+  // Countries or cities. Empty means anywhere in the world.
+  locations: z
+    .array(z.string().trim().min(2, "Places need at least 2 letters").max(80))
+    .max(MAX_LOCATIONS, `Add up to ${MAX_LOCATIONS} places`)
+    .default([])
+    .transform(uniqueText),
+  remoteOnly: z.boolean().default(false),
 });
 
 export type SearchInput = z.infer<typeof searchSchema>;
