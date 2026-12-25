@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { db } from "@/lib/db";
 import { deleteObject, headObject, presignDownload, readFirstBytes } from "@/lib/r2";
 import { CV_TYPES, MAX_CV_BYTES, searchSchema, sniffCvType } from "@/lib/validation";
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const search = await prisma.search.create({
+  const search = await db().search.create({
     data: {
       name: input.name,
       email: input.email,
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     console.error("n8n webhook call failed", error);
   }
 
-  await prisma.search.update({ where: { id: search.id }, data: { status } });
+  await db().search.update({ where: { id: search.id }, data: { status } });
 
   if (status === "failed") {
     return NextResponse.json(

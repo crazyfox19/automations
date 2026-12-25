@@ -9,6 +9,10 @@ function createClient() {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 }
 
-// Reuse one client across hot reloads in development.
-export const prisma = globalForPrisma.prisma ?? createClient();
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+/**
+ * The database client, made on first use rather than on import, so `next build`
+ * does not need DATABASE_URL. One client is kept, also across hot reloads in development.
+ */
+export function db() {
+  return (globalForPrisma.prisma ??= createClient());
+}

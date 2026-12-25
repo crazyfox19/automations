@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { db } from "@/lib/db";
 import { JOBS_PAGE, jobsLimitSchema } from "@/lib/validation";
 
 export async function GET(
@@ -14,7 +14,7 @@ export async function GET(
 
   const limit = jobsLimitSchema.parse(request.nextUrl.searchParams.get("limit") ?? JOBS_PAGE);
 
-  const search = await prisma.search.findUnique({
+  const search = await db().search.findUnique({
     where: { id: searchId },
     select: {
       status: true,
