@@ -25,6 +25,11 @@ export const SUGGESTED_ROLES = [
 export const MAX_ROLES = 8;
 export const MAX_LOCATIONS = 8;
 
+// The results page loads the top jobs and adds a page more on request, so the 15-second refresh stays small.
+export const JOBS_PAGE = 50;
+export const JOBS_MAX = 1000;
+export const jobsLimitSchema = z.coerce.number().int().min(1).max(JOBS_MAX).catch(JOBS_PAGE);
+
 /** Trims, collapses spaces and drops case-insensitive duplicates. */
 function uniqueText(list: string[]) {
   const seen = new Set<string>();

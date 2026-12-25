@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { JOBS_PAGE, jobsLimitSchema } from "@/lib/validation";
 
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: RouteContext<"/api/searches/[searchId]/jobs">,
 ) {
   const { searchId } = await params;
   if (!z.uuid().safeParse(searchId).success) {
     return NextResponse.json({ error: "Search not found." }, { status: 404 });
   }
+
+  const limit = jobsLimitSchema.parse(request.nextUrl.searchParams.get("limit") ?? JOBS_PAGE);
 
   const search = await prisma.search.findUnique({
     where: { id: searchId },
@@ -19,8 +22,11 @@ export async function GET(
       locations: true,
       remoteOnly: true,
       createdAt: true,
+      _count: { select: { jobs: true } },
       jobs: {
-        orderBy: [{ score: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+        // id breaks ties, so rows with the same score keep their places between refreshes.
+        orderBy: [{ score: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
+        take: limit,
         select: {
           id: true,
           title: true,
@@ -39,9 +45,9 @@ export async function GET(
     return NextResponse.json({ error: "Search not found." }, { status: 404 });
   }
 
-  const { jobs, ...meta } = search;
+  const { jobs, _count, ...meta } = search;
   return NextResponse.json(
-    { search: meta, jobs, fetchedAt: new Date().toISOString() },
+    { search: meta, jobs, total: _count.jobs, fetchedAt: new Date().toISOString() },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

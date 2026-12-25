@@ -27,7 +27,7 @@ npm run dev                 # http://localhost:3000
 1. The browser checks the file (PDF or DOCX, 5 MB at most, real magic bytes) and asks `POST /api/upload-url` for a presigned PUT URL.
 2. The browser uploads the CV straight to R2, so the file never passes through the app server.
 3. `POST /api/search` checks the object in R2 again (size, type, first bytes), inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
-4. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs`.
+4. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=50` every 15 seconds. It returns the top jobs by score and the `total`; "Show more" raises the limit by 50, up to 1,000.
 
 ## R2 bucket CORS
 

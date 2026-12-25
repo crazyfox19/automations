@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScoreBadge } from "@/components/ScoreBadge";
+import { JOBS_MAX, JOBS_PAGE } from "@/lib/validation";
 
 const REFRESH_MS = 15_000;
 
@@ -18,7 +19,9 @@ type Job = {
 
 type Payload = {
   search: { status: string; roles: string[]; locations: string[]; remoteOnly: boolean; createdAt: string };
+  /** The top jobs only; `total` counts them all. */
   jobs: Job[];
+  total: number;
   fetchedAt: string;
 };
 
@@ -43,26 +46,55 @@ function timeLabel(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
+const count = (n: number) => n.toLocaleString();
+
 export function ResultsBoard({ searchId }: { searchId: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const lastGood = useRef<Payload | undefined>(undefined);
+  // How many jobs to ask for; "Show more" raises it and every refresh keeps it.
+  const limit = useRef(JOBS_PAGE);
+  // Only the newest request may update the page, so a slow refresh can't undo "Show more".
+  const latest = useRef(0);
+  // After "Show more", focus moves to the first new job.
+  const focusIndex = useRef<number | null>(null);
 
   const load = useCallback(async () => {
+    const request = ++latest.current;
     setRefreshing(true);
     try {
-      const res = await fetch(`/api/searches/${searchId}/jobs`, { cache: "no-store" });
+      const res = await fetch(`/api/searches/${searchId}/jobs?limit=${limit.current}`, { cache: "no-store" });
+      if (request !== latest.current) return;
       if (res.status === 404) return setState({ kind: "notFound" });
       if (!res.ok) throw new Error(String(res.status));
       const data: Payload = await res.json();
+      if (request !== latest.current) return;
       lastGood.current = data;
       setState({ kind: "ready", data });
     } catch {
-      setState({ kind: "error", last: lastGood.current });
+      if (request === latest.current) setState({ kind: "error", last: lastGood.current });
     } finally {
-      setRefreshing(false);
+      if (request === latest.current) setRefreshing(false);
     }
   }, [searchId]);
+
+  const showMore = async (shown: number) => {
+    limit.current = Math.min(limit.current + JOBS_PAGE, JOBS_MAX);
+    focusIndex.current = shown;
+    setLoadingMore(true);
+    await load();
+    setLoadingMore(false);
+  };
+
+  useEffect(() => {
+    if (loadingMore || focusIndex.current === null) return;
+    const index = focusIndex.current;
+    focusIndex.current = null;
+    // Both layouts are in the page; focus the link in the one that is showing.
+    const links = document.querySelectorAll<HTMLElement>(`[data-job-link="${index}"]`);
+    [...links].find((link) => link.offsetParent !== null)?.focus();
+  }, [loadingMore]);
 
   useEffect(() => {
     // Initial load, then every 15 seconds while the tab is visible.
@@ -100,20 +132,30 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   }
 
   const data = state.kind === "ready" ? state.data : state.last;
+  const total = data?.total ?? 0;
+  const shown = data?.jobs.length ?? 0;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-ink" aria-live="polite">
-          {data ? (
-            <>
-              <strong className="font-semibold text-navy">{data.jobs.length}</strong>{" "}
-              {data.jobs.length === 1 ? "match" : "matches"} · updated {timeLabel(data.fetchedAt)} ·
-              refreshes every 15 seconds
-            </>
-          ) : (
-            "Couldn’t load your matches."
-          )}
+        <p className="text-ink">
+          {/* Only the count is announced; the clock changes on every refresh. */}
+          <span aria-live="polite">
+            {data ? (
+              <>
+                <strong className="font-semibold text-navy">{count(total)}</strong>{" "}
+                {total === 1 ? "match" : "matches"}
+                {shown < total && (
+                  <>
+                    , showing the top <strong className="font-semibold text-navy">{count(shown)}</strong>
+                  </>
+                )}
+              </>
+            ) : (
+              "Couldn’t load your matches."
+            )}
+          </span>
+          {data && <> · updated {timeLabel(data.fetchedAt)} · refreshes every 15 seconds</>}
         </p>
         <button
           type="button"
@@ -137,9 +179,49 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
         </p>
       )}
 
-      {data && data.jobs.length === 0 && data.search.status !== "failed" && <EmptyState search={data.search} />}
+      {data && total === 0 && data.search.status !== "failed" && <EmptyState search={data.search} />}
 
-      {data && data.jobs.length > 0 && <JobList jobs={data.jobs} />}
+      {data && shown > 0 && <JobList jobs={data.jobs} />}
+
+      {data && shown > 0 && shown < total && (
+        <MoreJobs shown={shown} total={total} loading={loadingMore} onShowMore={() => showMore(shown)} />
+      )}
+    </div>
+  );
+}
+
+function MoreJobs({
+  shown,
+  total,
+  loading,
+  onShowMore,
+}: {
+  shown: number;
+  total: number;
+  loading: boolean;
+  onShowMore: () => void;
+}) {
+  if (shown >= JOBS_MAX) {
+    return (
+      <p className="text-ink">
+        Showing the top {count(shown)} of {count(total)} matches. Lower scores aren’t listed.
+      </p>
+    );
+  }
+  const next = Math.min(JOBS_PAGE, Math.min(total, JOBS_MAX) - shown);
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-ink">
+        Showing the top {count(shown)} of {count(total)}, highest score first.
+      </p>
+      <button
+        type="button"
+        onClick={onShowMore}
+        disabled={loading}
+        className={`w-full rounded-full border border-navy bg-white px-4 py-2 font-medium text-navy hover:bg-glacier disabled:cursor-wait sm:w-auto ${focusRing}`}
+      >
+        {loading ? "Loading…" : `Show ${count(next)} more`}
+      </button>
     </div>
   );
 }
@@ -167,7 +249,7 @@ function JobList({ jobs }: { jobs: Job[] }) {
     <>
       {/* Phones: stacked cards */}
       <ul className="flex flex-col gap-3 md:hidden">
-        {jobs.map((job) => (
+        {jobs.map((job, index) => (
           <li key={job.id} className={`${card} p-5`}>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -184,6 +266,7 @@ function JobList({ jobs }: { jobs: Job[] }) {
                 href={job.url}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-job-link={index}
                 className={`rounded-full bg-lemon px-4 py-2 text-sm font-semibold text-navy hover:bg-lemon-dark ${focusRing}`}
               >
                 View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
@@ -208,7 +291,7 @@ function JobList({ jobs }: { jobs: Job[] }) {
             </tr>
           </thead>
           <tbody>
-            {jobs.map((job) => (
+            {jobs.map((job, index) => (
               <tr key={job.id} className="border-t border-steel/50 align-top">
                 <td className="px-5 py-4">
                   <span className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</span>
@@ -223,6 +306,7 @@ function JobList({ jobs }: { jobs: Job[] }) {
                     href={job.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-job-link={index}
                     className={`inline-flex rounded-full bg-lemon px-4 py-2 text-sm font-semibold whitespace-nowrap text-navy hover:bg-lemon-dark ${focusRing}`}
                   >
                     View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
