@@ -60,7 +60,8 @@ export async function POST(request: Request) {
         remoteOnly: input.remoteOnly,
         name: input.name,
       }),
-      signal: AbortSignal.timeout(10_000),
+      // n8n answers at once when warm, but can take 10+ seconds right after a restart.
+      signal: AbortSignal.timeout(30_000),
     });
     if (res.ok) status = "sent";
     else console.error("n8n webhook answered", res.status, await res.text().catch(() => ""));

@@ -1,10 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import { JOBS_MAX, JOBS_PAGE } from "@/lib/validation";
 
+/** While a search runs, check every 3 seconds; once it's finished, every 15 (job statuses still change). */
+const SEARCHING_MS = 3_000;
 const REFRESH_MS = 15_000;
+/** Runs take about a minute. After three, treat the search as finished even if n8n never marked it done. */
+const SEARCH_LIMIT_MS = 3 * 60_000;
 
 type Job = {
   id: string;
@@ -48,6 +53,12 @@ function timeLabel(iso: string) {
 
 const count = (n: number) => n.toLocaleString();
 
+/** Uses the server's clock (fetchedAt), so a wrong clock on the phone can't stop or stretch the fast checks. */
+function isSearching(data: Payload) {
+  if (data.search.status === "done" || data.search.status === "failed") return false;
+  return Date.parse(data.fetchedAt) - Date.parse(data.search.createdAt) < SEARCH_LIMIT_MS;
+}
+
 export function ResultsBoard({ searchId }: { searchId: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
@@ -59,6 +70,8 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   const latest = useRef(0);
   // After "Show more", focus moves to the first new job.
   const focusIndex = useRef<number | null>(null);
+  // Sets how soon the next check runs.
+  const searching = useRef(true);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
@@ -71,6 +84,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
       const data: Payload = await res.json();
       if (request !== latest.current) return;
       lastGood.current = data;
+      searching.current = isSearching(data);
       setState({ kind: "ready", data });
     } catch {
       if (request === latest.current) setState({ kind: "error", last: lastGood.current });
@@ -97,26 +111,26 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   }, [loadingMore]);
 
   useEffect(() => {
-    // Initial load, then every 15 seconds while the tab is visible.
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const start = () => {
-      clearInterval(timer);
-      timer = setInterval(load, REFRESH_MS);
+    // Load now, then again every 3 seconds while the search runs and every 15 after, while the tab is visible.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Only the newest chain of checks schedules the next one, so hiding and showing the tab never doubles them.
+    let chain = 0;
+    const run = async (id: number) => {
+      await load();
+      if (id !== chain || document.hidden) return;
+      timer = setTimeout(() => run(id), searching.current ? SEARCHING_MS : REFRESH_MS);
     };
-    const onVisibility = () => {
-      if (document.hidden) clearInterval(timer);
-      else {
-        load();
-        start();
-      }
+    const restart = () => {
+      clearTimeout(timer);
+      chain += 1;
+      if (!document.hidden) void run(chain);
     };
-    const first = setTimeout(load, 0);
-    start();
-    document.addEventListener("visibilitychange", onVisibility);
+    timer = setTimeout(restart, 0);
+    document.addEventListener("visibilitychange", restart);
     return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
+      chain += 1;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", restart);
     };
   }, [load]);
 
@@ -134,6 +148,8 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   const data = state.kind === "ready" ? state.data : state.last;
   const total = data?.total ?? 0;
   const shown = data?.jobs.length ?? 0;
+  const running = data ? isSearching(data) : false;
+  const every = running ? "3 seconds" : "15 seconds";
 
   return (
     <div className="flex flex-col gap-6">
@@ -143,8 +159,10 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
           <span aria-live="polite">
             {data ? (
               <>
+                {!running && data.search.status !== "failed" && "Finished: "}
                 <strong className="font-semibold text-navy">{count(total)}</strong>{" "}
                 {total === 1 ? "match" : "matches"}
+                {running && " so far"}
                 {shown < total && (
                   <>
                     , showing the top <strong className="font-semibold text-navy">{count(shown)}</strong>
@@ -155,7 +173,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
               "Couldn’t load your matches."
             )}
           </span>
-          {data && <> · updated {timeLabel(data.fetchedAt)} · refreshes every 15 seconds</>}
+          {data && <> · updated {timeLabel(data.fetchedAt)} · refreshes every {every}</>}
         </p>
         <button
           type="button"
@@ -169,7 +187,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
 
       {state.kind === "error" && (
         <p role="alert" className="rounded-xl border border-danger bg-white px-4 py-3 font-medium text-danger">
-          The last refresh failed. We’ll keep trying every 15 seconds.
+          The last refresh failed. We’ll keep trying every {every}.
         </p>
       )}
 
@@ -179,7 +197,8 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
         </p>
       )}
 
-      {data && total === 0 && data.search.status !== "failed" && <EmptyState search={data.search} />}
+      {data && total === 0 && data.search.status !== "failed" &&
+        (running ? <EmptyState search={data.search} /> : <NoMatches search={data.search} />)}
 
       {data && shown > 0 && <JobList jobs={data.jobs} />}
 
@@ -226,16 +245,38 @@ function MoreJobs({
   );
 }
 
+function searchedFor(search: Payload["search"]) {
+  return (
+    `${search.roles.join(", ")} roles${search.remoteOnly ? " (remote only)" : ""} ` +
+    (search.locations.length > 0 ? `in ${search.locations.join(", ")}` : "anywhere in the world")
+  );
+}
+
+function NoMatches({ search }: { search: Payload["search"] }) {
+  return (
+    <div className={`${card} p-8 sm:p-10`}>
+      <h2 className="text-2xl font-semibold text-navy">No strong matches this time</h2>
+      <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
+        We checked job boards for {searchedFor(search)}, and none scored 70 or more against your CV. Your newest
+        search runs again every morning at 7:00 Lagos time, and strong matches are emailed to you.
+      </p>
+      <Link
+        href="/"
+        className={`mt-6 inline-flex rounded-full border border-navy bg-white px-4 py-2 font-medium text-navy hover:bg-glacier ${focusRing}`}
+      >
+        Try other job titles or places
+      </Link>
+    </div>
+  );
+}
+
 function EmptyState({ search }: { search: Payload["search"] }) {
   return (
     <div className={`${card} p-8 sm:p-10`}>
       <h2 className="text-2xl font-semibold text-navy">Searching for matches…</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
-        We’re checking job boards for {search.roles.join(", ")} roles
-        {search.remoteOnly ? " (remote only)" : ""}{" "}
-        {search.locations.length > 0 ? `in ${search.locations.join(", ")}` : "anywhere in the world"}, then scoring
-        each one against your CV. This usually takes a few minutes. New matches show up here
-        automatically.
+        We’re checking job boards for {searchedFor(search)}, then scoring each one against your CV. This usually
+        takes a few minutes. New matches show up here automatically.
       </p>
       <div className="mt-6 h-2 w-full max-w-sm overflow-hidden rounded-full bg-glacier" aria-hidden>
         <div className="h-full w-1/3 animate-pulse rounded-full bg-navy motion-reduce:animate-none" />
