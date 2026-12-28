@@ -33,7 +33,23 @@ export function Footer() {
             </Link>
           ))}
         </nav>
-        <p className="text-steel lg:text-right">© 2026 · Privacy</p>
+        <p className="text-steel lg:text-right">
+          © 2026 · Privacy · Place names from{" "}
+          <a
+            href="https://www.geonames.org/"
+            className={`rounded underline-offset-4 hover:text-white hover:underline ${focusOnDark}`}
+          >
+            GeoNames
+          </a>{" "}
+          (
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            className={`rounded underline-offset-4 hover:text-white hover:underline ${focusOnDark}`}
+          >
+            CC BY 4.0
+          </a>
+          )
+        </p>
       </div>
     </footer>
   );

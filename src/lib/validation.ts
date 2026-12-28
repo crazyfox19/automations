@@ -77,12 +77,12 @@ export const searchSchema = z.object({
     .min(1, "Add at least one job title")
     .max(MAX_ROLES, `Add up to ${MAX_ROLES} job titles`)
     .transform(uniqueText),
-  // Countries or cities. Empty means anywhere in the world.
-  locations: z
-    .array(z.string().trim().min(2, "Places need at least 2 letters").max(80))
+  // Ids of places picked from the suggestions (src/lib/places.ts). Empty means anywhere in the world.
+  places: z
+    .array(z.string().regex(/^(c|r|p):[A-Za-z0-9.]{1,20}$/, "Pick each place from the suggestions."))
     .max(MAX_LOCATIONS, `Add up to ${MAX_LOCATIONS} places`)
     .default([])
-    .transform(uniqueText),
+    .transform((ids) => [...new Set(ids)]),
   remoteOnly: z.boolean().default(false),
 });
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { resolvePlaces } from "@/lib/places";
 import { deleteObject, headObject, presignDownload, readFirstBytes } from "@/lib/r2";
 import { CV_TYPES, MAX_CV_BYTES, searchSchema, sniffCvType } from "@/lib/validation";
 
@@ -12,6 +13,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
   const input = parsed.data;
+
+  // Each place must be one of the suggestions, so n8n gets its country code.
+  const places = resolvePlaces(input.places);
+  if (!places) {
+    return NextResponse.json({ error: "Pick each place from the suggestions." }, { status: 400 });
+  }
+  const locations = places.map((p) => p.label);
 
   const webhookUrl = process.env.N8N_WEBHOOK_URL;
   if (!webhookUrl) {
@@ -40,7 +48,8 @@ export async function POST(request: Request) {
       email: input.email,
       cvKey: input.cvKey,
       roles: input.roles,
-      locations: input.locations,
+      locations,
+      places,
       remoteOnly: input.remoteOnly,
     },
   });
@@ -56,7 +65,8 @@ export async function POST(request: Request) {
         cvUrl,
         email: input.email,
         roles: input.roles,
-        locations: input.locations,
+        locations,
+        places,
         remoteOnly: input.remoteOnly,
         name: input.name,
       }),

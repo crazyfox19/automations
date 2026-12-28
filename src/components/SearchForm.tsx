@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import { CheckIcon } from "@/components/CheckIcon";
 import {
   MAX_CV_BYTES,
@@ -16,6 +16,8 @@ import {
 
 type Stage = "idle" | "uploading" | "starting";
 type Role = { label: string; on: boolean; custom: boolean };
+type PickedPlace = { id: string; label: string };
+type Suggestion = { id: string; label: string; name: string; detail: string };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
 const inputClass = `h-[3.25rem] w-full rounded-[10px] border border-steel bg-white px-4 text-base text-ink placeholder:text-steel-deep transition-[border-color,box-shadow] duration-150 hover:border-steel-deep focus:border-navy ${focusRing}`;
@@ -145,6 +147,158 @@ function AddField({
   );
 }
 
+/**
+ * "+ Add a country or city": a text box that suggests places as you type (from /api/places).
+ * Only suggested places can be added, so each one reaches n8n with its country code.
+ */
+function PlaceField({ disabled, onPick }: { disabled?: boolean; onPick: (place: PickedPlace) => boolean }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [result, setResult] = useState<{ query: string; places: Suggestion[]; failed?: boolean } | null>(null);
+  const [active, setActive] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const ids = { input: useId(), list: useId() };
+
+  const query = clean(draft);
+  useEffect(() => {
+    if (query.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+        const res = await fetch(`/api/places?q=${encodeURIComponent(query)}&tz=${encodeURIComponent(tz)}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data: { places: Suggestion[] } = await res.json();
+        setResult({ query, places: data.places });
+        setActive(0);
+      } catch {
+        if (!controller.signal.aborted) setResult({ query, places: [], failed: true });
+      }
+    }, 120);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  // The last answer stays up while the next one loads, so the list doesn't flicker.
+  const list = query.length >= 2 ? result : null;
+  const options = list?.places ?? [];
+  const showList = focused && list !== null;
+  const optionId = (i: number) => `${ids.list}-${i}`;
+
+  function close() {
+    setDraft("");
+    setResult(null);
+    setOpen(false);
+  }
+
+  function pick(i: number) {
+    const place = options[i];
+    if (place && onPick({ id: place.id, label: place.label })) close();
+  }
+
+  function onKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (options.length === 0) return;
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActive((i) => (i + step + options.length) % options.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      pick(active);
+    } else if (e.key === "Escape") {
+      close();
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          setOpen(true);
+          // Lets the server load its place list while the first letters are typed.
+          void fetch("/api/places?q=").catch(() => {});
+        }}
+        className={`${chipBase} ${chipOff} disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+      >
+        + Add a country or city
+      </button>
+    );
+  }
+  return (
+    <span className="relative flex w-full gap-2 sm:w-auto">
+      <label htmlFor={ids.input} className="sr-only">
+        Add a country or city
+      </label>
+      <input
+        id={ids.input}
+        autoFocus
+        role="combobox"
+        aria-expanded={showList && options.length > 0}
+        aria-controls={ids.list}
+        aria-autocomplete="list"
+        aria-activedescendant={showList && options.length > 0 ? optionId(active) : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        value={draft}
+        maxLength={80}
+        placeholder="City, state or country"
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onKey}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        className={`h-11 min-w-0 flex-1 rounded-full border border-navy bg-white px-4 text-[15px] text-ink placeholder:text-steel-deep sm:w-72 ${focusRing}`}
+      />
+      <button
+        type="button"
+        disabled={options.length === 0}
+        onClick={() => pick(active)}
+        className={`${chipBase} shrink-0 bg-lemon text-navy hover:bg-lemon-dark disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+      >
+        Add
+      </button>
+      {showList && (
+        <div className="absolute top-full left-0 z-20 mt-2 w-full overflow-hidden rounded-xl border border-steel bg-white py-1.5 shadow-soft sm:w-[26rem] sm:max-w-[calc(100vw-5rem)]">
+          {options.length > 0 ? (
+            <ul id={ids.list} role="listbox" aria-label="Places">
+              {options.map((place, i) => (
+                <li
+                  key={place.id}
+                  id={optionId(i)}
+                  role="option"
+                  aria-selected={i === active}
+                  // Keeps focus in the text box, so the list stays open until the click lands.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(i)}
+                  className={`flex cursor-pointer flex-col px-4 py-2.5 ${i === active ? "bg-glacier" : ""}`}
+                >
+                  <span className="text-[15px] font-medium text-ink [overflow-wrap:anywhere]">{place.name}</span>
+                  <span className="text-sm text-steel-deep [overflow-wrap:anywhere]">{place.detail}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-2.5 text-[15px] text-ink">
+              {list?.failed
+                ? "Couldn’t load places. Check your connection and try again."
+                : "No place found. Try a city, state or country."}
+            </p>
+          )}
+        </div>
+      )}
+      <span className="sr-only" aria-live="polite">
+        {list === null ? "" : options.length > 0 ? `${options.length} places found` : "No place found"}
+      </span>
+    </span>
+  );
+}
+
 export function SearchForm() {
   const router = useRouter();
   const ids = { name: useId(), email: useId(), cv: useId(), error: useId(), remote: useId(), remoteHint: useId(), titles: useId() };
@@ -154,7 +308,7 @@ export function SearchForm() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [roles, setRoles] = useState<Role[]>(STARTER_ROLES.map((label) => ({ label, on: true, custom: false })));
-  const [places, setPlaces] = useState<string[]>([]);
+  const [places, setPlaces] = useState<PickedPlace[]>([]);
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
   const [progress, setProgress] = useState(0);
@@ -200,8 +354,8 @@ export function SearchForm() {
     return true;
   }
 
-  function addPlace(place: string) {
-    if (places.some((p) => p.toLowerCase() === place.toLowerCase())) return true;
+  function addPlace(place: PickedPlace) {
+    if (places.some((p) => p.id === place.id || p.label.toLowerCase() === place.label.toLowerCase())) return true;
     if (placeLimit) return false;
     setPlaces((list) => [...list, place]);
     return true;
@@ -237,7 +391,7 @@ export function SearchForm() {
       const res = await fetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, cvKey: sign.key, roles: chosenRoles, locations: places, remoteOnly }),
+        body: JSON.stringify({ name, email, cvKey: sign.key, roles: chosenRoles, places: places.map((p) => p.id), remoteOnly }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "The search could not start.");
@@ -400,31 +554,27 @@ export function SearchForm() {
             Anywhere in the world
           </button>
           {places.map((place) => (
-            <span key={place} className={chipPair}>
+            <span key={place.id} className={chipPair}>
               <span className={`${chipBase} ${chipOn} rounded-r-none pr-3 active:scale-100`}>
                 <Check />
-                {place}
+                {place.label}
               </span>
               <button
                 type="button"
-                onClick={() => setPlaces((list) => list.filter((p) => p !== place))}
-                aria-label={`Remove ${place}`}
+                onClick={() => setPlaces((list) => list.filter((p) => p.id !== place.id))}
+                aria-label={`Remove ${place.label}`}
                 className={`inline-flex min-h-11 min-w-10 shrink-0 items-center justify-center rounded-r-[1.375rem] bg-navy-2 text-white transition-colors hover:bg-ink ${focusRing}`}
               >
                 <span aria-hidden>×</span>
               </button>
             </span>
           ))}
-          <AddField
-            label="Add a country or city"
-            placeholder="e.g. Lagos, Canada"
-            maxLength={80}
-            disabled={placeLimit}
-            onAdd={addPlace}
-          />
+          <PlaceField disabled={placeLimit} onPick={addPlace} />
         </div>
-        <p className={`text-sm text-steel-deep ${placeLimit ? "mt-2.5" : ""}`} aria-live="polite">
-          {placeLimit ? `That's the most: ${MAX_LOCATIONS} places. Remove one to add another.` : ""}
+        <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
+          {placeLimit
+            ? `That's the most: ${MAX_LOCATIONS} places. Remove one to add another.`
+            : "Type a place and pick it from the list. Add a country to narrow it, like “Delaware US”."}
         </p>
       </fieldset>
 

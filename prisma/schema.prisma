@@ -26,8 +26,10 @@ model Search {
   cvKey      String   @map("cv_key")
   // Free job titles, mostly tech roles.
   roles      String[]
-  // Countries or cities. Empty means anywhere in the world.
+  // Labels of the chosen places ("Delaware, United States"). Empty means anywhere in the world.
   locations  String[] @default([])
+  // The same places in full (kind, name, region, country, countryCode…), picked from the suggestions.
+  places     Json     @default("[]")
   remoteOnly Boolean  @default(false) @map("remote_only")
   // pending: row saved; sent: n8n accepted the webhook; failed: the webhook call failed;
   // done: n8n finished scoring (set by its "Mark Search Done" node, again after each 07:00 run).
