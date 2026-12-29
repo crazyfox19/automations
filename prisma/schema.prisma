@@ -19,23 +19,25 @@ enum ApplicationStatus {
 }
 
 model Search {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name       String
-  email      String
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  email       String
   // R2 object key. Presigned links expire, so the key is stored, not the link.
-  cvKey      String   @map("cv_key")
+  cvKey       String   @map("cv_key")
   // Free job titles, mostly tech roles.
-  roles      String[]
+  roles       String[]
   // Labels of the chosen places ("Delaware, United States"). Empty means anywhere in the world.
-  locations  String[] @default([])
+  locations   String[] @default([])
   // The same places in full (kind, name, region, country, countryCode…), picked from the suggestions.
-  places     Json     @default("[]")
-  remoteOnly Boolean  @default(false) @map("remote_only")
+  places      Json     @default("[]")
+  remoteOnly  Boolean  @default(false) @map("remote_only")
+  // The 07:00 run skips a person whose newest search has this off ("Stop daily emails" link in the match email).
+  dailyEmails Boolean  @default(true) @map("daily_emails")
   // pending: row saved; sent: n8n accepted the webhook; failed: the webhook call failed;
   // done: n8n finished scoring (set by its "Mark Search Done" node, again after each 07:00 run).
-  status     String   @default("pending")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  status      String   @default("pending")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   jobs Job[]
 
@@ -43,11 +45,11 @@ model Search {
 }
 
 model Job {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  searchId  String   @map("search_id") @db.Uuid
-  title     String
-  company   String
-  location  String?
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  searchId   String    @map("search_id") @db.Uuid
+  title      String
+  company    String
+  location   String?
   score      Int?
   // One-line reason from the Claude scoring step.
   reason     String?
@@ -57,8 +59,8 @@ model Job {
   applyEmail String?   @map("apply_email")
   postedAt   DateTime? @map("posted_at") @db.Timestamptz(6)
   status     String    @default("new")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   search       Search        @relation(fields: [searchId], references: [id], onDelete: Cascade)
   applications Application[]

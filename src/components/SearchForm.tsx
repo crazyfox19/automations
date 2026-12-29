@@ -622,7 +622,7 @@ export function SearchForm() {
               : "Search jobs"}
         </button>
         <p className="text-center text-sm text-steel-deep">
-          Searches six job boards worldwide. Results appear in about two minutes.
+          Searches six job boards worldwide. Results appear in about a minute.
         </p>
       </div>
       <p className="sr-only" aria-live="polite">

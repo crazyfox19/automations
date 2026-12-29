@@ -165,6 +165,12 @@
               "type": "array"
             },
             {
+              "id": "sc-places",
+              "name": "places",
+              "value": "={{ Array.isArray($json.places) ? $json.places : [] }}",
+              "type": "array"
+            },
+            {
               "id": "sc-remote",
               "name": "remoteOnly",
               "value": "={{ $json.remote_only === true }}",
@@ -221,14 +227,14 @@
       "id": "0b10abcb-29c3-4856-834d-aa8d9e82077f",
       "name": "Load Searches To Run",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         896,
         768
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT DISTINCT ON (lower(email)) 'runSearch' AS action, id::text AS \"searchId\"\nFROM searches\nORDER BY lower(email), created_at DESC",
+        "query": "SELECT 'runSearch' AS action, id::text AS \"searchId\"\nFROM (\n  SELECT DISTINCT ON (lower(email)) id, daily_emails\n  FROM searches\n  ORDER BY lower(email), created_at DESC\n) newest\nWHERE daily_emails",
         "options": {}
       },
       "credentials": {
@@ -482,7 +488,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// One JSearch query per job title and place. No places means anywhere in the world.\nconst ctx = $('Search Context').first().json;\nconst COUNTRY = {\n  nigeria: 'ng', lagos: 'ng', abuja: 'ng', 'port harcourt': 'ng',\n  uk: 'gb', 'united kingdom': 'gb', england: 'gb', scotland: 'gb', london: 'gb', manchester: 'gb',\n  us: 'us', usa: 'us', 'united states': 'us', 'new york': 'us', 'san francisco': 'us', seattle: 'us', austin: 'us',\n  canada: 'ca', toronto: 'ca', vancouver: 'ca', montreal: 'ca',\n  kenya: 'ke', nairobi: 'ke', ghana: 'gh', accra: 'gh', 'south africa': 'za', 'cape town': 'za', johannesburg: 'za',\n  egypt: 'eg', cairo: 'eg', rwanda: 'rw', kigali: 'rw',\n  uae: 'ae', 'united arab emirates': 'ae', dubai: 'ae', 'abu dhabi': 'ae', 'saudi arabia': 'sa', riyadh: 'sa', qatar: 'qa', doha: 'qa',\n  germany: 'de', berlin: 'de', munich: 'de', france: 'fr', paris: 'fr', netherlands: 'nl', amsterdam: 'nl',\n  ireland: 'ie', dublin: 'ie', spain: 'es', madrid: 'es', barcelona: 'es', portugal: 'pt', lisbon: 'pt',\n  poland: 'pl', warsaw: 'pl', sweden: 'se', stockholm: 'se', switzerland: 'ch', zurich: 'ch',\n  india: 'in', bangalore: 'in', bengaluru: 'in', singapore: 'sg', australia: 'au', sydney: 'au', melbourne: 'au',\n  japan: 'jp', tokyo: 'jp', brazil: 'br', 'sao paulo': 'br', mexico: 'mx'\n};\nconst places = (ctx.locations || []).map(function (p) { return String(p).trim(); }).filter(Boolean);\nconst out = [];\nfor (const role of ctx.roles || []) {\n  const targets = places.length ? places : [''];\n  for (const place of targets) {\n    const params = { query: place ? role + ' in ' + place : role, page: '1', num_pages: '1', date_posted: 'month' };\n    const code = COUNTRY[place.toLowerCase()];\n    if (code) params.country = code;\n    if (ctx.remoteOnly === true) params.work_from_home = 'true';\n    out.push({ json: { role: role, place: place, params: params } });\n  }\n}\nreturn out.slice(0, 12);"
+        "jsCode": "// JSearch is on the free plan: 200 calls a month. One call per job title and place; no places means anywhere.\n// A new search (sent from the website) uses up to 4 calls. The 07:00 run uses JSearch on Mondays only\n// (Lagos time), up to 2 calls per person, taking turns through their titles and places week by week, and\n// never uses the last 20 calls, which stay free for new searches. \"Normalize JSearch\" saves the calls-left count.\nconst ctx = $('Search Context').first().json;\nconst isNew = !!ctx.cvUrl;\nconst RESERVE = 20;\nconst now = $now.setZone('Africa/Lagos');\nconst quota = $getWorkflowStaticData('global').jsearch || {};\nconst known = Number.isFinite(quota.remaining) && Number(quota.resetAt) > Date.now();\nconst left = known ? quota.remaining : Infinity;\nlet cap = isNew ? 4 : (now.weekday === 1 ? 2 : 0);\ncap = Math.min(cap, Math.max(0, isNew ? left : left - RESERVE));\nif (cap <= 0) return [];\n\nconst COUNTRY = {\n  nigeria: 'ng', lagos: 'ng', abuja: 'ng', 'port harcourt': 'ng',\n  uk: 'gb', 'united kingdom': 'gb', england: 'gb', scotland: 'gb', london: 'gb', manchester: 'gb',\n  us: 'us', usa: 'us', 'united states': 'us', 'new york': 'us', 'san francisco': 'us', seattle: 'us', austin: 'us',\n  canada: 'ca', toronto: 'ca', vancouver: 'ca', montreal: 'ca',\n  kenya: 'ke', nairobi: 'ke', ghana: 'gh', accra: 'gh', 'south africa': 'za', 'cape town': 'za', johannesburg: 'za',\n  egypt: 'eg', cairo: 'eg', rwanda: 'rw', kigali: 'rw',\n  uae: 'ae', 'united arab emirates': 'ae', dubai: 'ae', 'abu dhabi': 'ae', 'saudi arabia': 'sa', riyadh: 'sa', qatar: 'qa', doha: 'qa',\n  germany: 'de', berlin: 'de', munich: 'de', france: 'fr', paris: 'fr', netherlands: 'nl', amsterdam: 'nl',\n  ireland: 'ie', dublin: 'ie', spain: 'es', madrid: 'es', barcelona: 'es', portugal: 'pt', lisbon: 'pt',\n  poland: 'pl', warsaw: 'pl', sweden: 'se', stockholm: 'se', switzerland: 'ch', zurich: 'ch',\n  india: 'in', bangalore: 'in', bengaluru: 'in', singapore: 'sg', australia: 'au', sydney: 'au', melbourne: 'au',\n  japan: 'jp', tokyo: 'jp', brazil: 'br', 'sao paulo': 'br', mexico: 'mx'\n};\nfunction tidy(list) { return (list || []).map(function (v) { return String(v).trim(); }).filter(Boolean); }\nconst roles = tidy(ctx.roles);\n// Places picked from the website's suggestions carry their country code; older searches have typed names only.\nconst picked = (ctx.places || []).filter(function (p) { return p && p.label; });\nconst places = picked.length\n  ? picked.map(function (p) { return { label: p.label, code: String(p.countryCode || '').toLowerCase() }; })\n  : tidy(ctx.locations).map(function (p) { return { label: p, code: COUNTRY[p.toLowerCase()] || '' }; });\nif (roles.length === 0) return [];\nconst targets = places.length ? places : [{ label: '', code: '' }];\n\n// Every title and every place gets a call before any pair repeats one of them.\nconst pairs = [];\nconst seen = {};\nfunction add(role, place) {\n  const key = role.toLowerCase() + '|' + place.label.toLowerCase();\n  if (!seen[key]) { seen[key] = true; pairs.push([role, place]); }\n}\nconst spread = Math.max(roles.length, targets.length);\nfor (let k = 0; k < spread; k++) add(roles[k % roles.length], targets[k % targets.length]);\nfor (const role of roles) for (const place of targets) add(role, place);\n\n// The 07:00 run starts at a different pair each week, so every pair gets its turn.\nconst first = isNew ? 0 : (now.weekNumber * cap) % pairs.length;\nconst out = [];\nfor (let k = 0; k < Math.min(cap, pairs.length); k++) {\n  const pair = pairs[(first + k) % pairs.length];\n  const role = pair[0];\n  const place = pair[1];\n  // Weekly runs only need the last week's posts.\n  const params = { query: place.label ? role + ' in ' + place.label : role, page: '1', num_pages: '1', date_posted: isNew ? 'month' : 'week' };\n  if (place.code) params.country = place.code;\n  if (ctx.remoteOnly === true) params.work_from_home = 'true';\n  out.push({ json: { role: role, place: place.label, params: params } });\n}\nreturn out;"
       }
     },
     {
@@ -496,7 +502,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "function decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { const m = /^https?:\\/\\/(?:[^@\\/?#]*@)?([^\\/?#:]+)/i.exec(String(u || '').trim()); return m ? m[1].toLowerCase().replace(/^www\\./, '') : ''; }\n\nconst BANNED = /(^|\\.)(linkedin|indeed|glassdoor)\\./i;\nconst out = [];\nfor (const res of $input.all()) {\n  // search-v2 returns { data: { jobs: [...], cursor } }; the old /search returned { data: [...] }.\n  const data = res.json && res.json.data;\n  const jobs = Array.isArray(data) ? data : (data && Array.isArray(data.jobs) ? data.jobs : []);\n  for (const j of jobs) {\n    const options = [{ apply_link: j.job_apply_link, is_direct: j.job_apply_is_direct }].concat(j.apply_options || []);\n    const allowed = options.filter(function (o) { return o && o.apply_link && !BANNED.test(hostOf(o.apply_link)); });\n    allowed.sort(function (a, b) { return (b.is_direct ? 1 : 0) - (a.is_direct ? 1 : 0); });\n    if (allowed.length === 0) continue;\n    out.push({ json: {\n      title: j.job_title || '',\n      company: j.employer_name || '',\n      location: [j.job_city, j.job_state, j.job_country].filter(Boolean).join(', ') || (j.job_is_remote ? 'Remote' : ''),\n      url: allowed[0].apply_link,\n      description: strip(j.job_description).slice(0, 4000),\n      links: [],\n      applyEmail: '',\n      source: 'jsearch',\n      postedAt: iso(j.job_posted_at_datetime_utc || (j.job_posted_at_timestamp ? j.job_posted_at_timestamp * 1000 : '')),\n      isRemote: j.job_is_remote === true,\n      companyWebsite: j.employer_website || ''\n    } });\n  }\n}\nreturn out;"
+        "jsCode": "function decode(s) { return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'); }\nfunction strip(html) { return decode(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim(); }\nfunction iso(v) { if (v === undefined || v === null || v === '') return ''; const d = new Date(v); return isNaN(d.getTime()) ? '' : d.toISOString(); }\nfunction hostOf(u) { const m = /^https?:\\/\\/(?:[^@\\/?#]*@)?([^\\/?#:]+)/i.exec(String(u || '').trim()); return m ? m[1].toLowerCase().replace(/^www\\./, '') : ''; }\n\nconst BANNED = /(^|\\.)(linkedin|indeed|glassdoor)\\./i;\nconst out = [];\nconst responses = $input.all();\nfor (let r = 0; r < responses.length; r++) {\n  const res = responses[r];\n  // The place this call searched for (empty: anywhere).\n  const searchedPlace = String($('Build JSearch Queries').itemMatching(r).json.place || '');\n  // Fetch JSearch returns the full response: { body, headers, statusCode }.\n  const body = res.json && res.json.body !== undefined ? res.json.body : res.json;\n  // search-v2 returns { data: { jobs: [...], cursor } }; the old /search returned { data: [...] }.\n  const data = body && body.data;\n  const jobs = Array.isArray(data) ? data : (data && Array.isArray(data.jobs) ? data.jobs : []);\n  for (const j of jobs) {\n    const options = [{ apply_link: j.job_apply_link, is_direct: j.job_apply_is_direct }].concat(j.apply_options || []);\n    const allowed = options.filter(function (o) { return o && o.apply_link && !BANNED.test(hostOf(o.apply_link)); });\n    allowed.sort(function (a, b) { return (b.is_direct ? 1 : 0) - (a.is_direct ? 1 : 0); });\n    if (allowed.length === 0) continue;\n    out.push({ json: {\n      title: j.job_title || '',\n      company: j.employer_name || '',\n      location: [j.job_city, j.job_state, j.job_country].filter(Boolean).join(', ') || (j.job_is_remote ? 'Remote' : ''),\n      url: allowed[0].apply_link,\n      description: strip(j.job_description).slice(0, 4000),\n      links: [],\n      applyEmail: '',\n      source: 'jsearch',\n      searchedPlace: searchedPlace,\n      postedAt: iso(j.job_posted_at_datetime_utc || (j.job_posted_at_timestamp ? j.job_posted_at_timestamp * 1000 : '')),\n      isRemote: j.job_is_remote === true,\n      companyWebsite: j.employer_website || ''\n    } });\n  }\n}\n\n// Remember how many JSearch calls are left this month, for \"Build JSearch Queries\".\nlet callsLeft = NaN;\nlet resetAt = 0;\nlet refused = false;\nfor (const res of $input.all()) {\n  const r = res.json || {};\n  const h = r.headers || {};\n  const leftNow = Number(h['x-ratelimit-requests-remaining']);\n  if (h['x-ratelimit-requests-remaining'] !== undefined && Number.isFinite(leftNow)) {\n    callsLeft = Number.isFinite(callsLeft) ? Math.min(callsLeft, leftNow) : leftNow;\n    const reset = Number(h['x-ratelimit-requests-reset']);\n    if (Number.isFinite(reset) && reset > 0) resetAt = Date.now() + reset * 1000;\n  }\n  if (r.error && /429|too many|quota|exceeded/i.test(JSON.stringify(r.error))) refused = true;\n}\nif (Number.isFinite(callsLeft) || refused) {\n  // Refused without a count: pause JSearch for an hour, then try again.\n  $getWorkflowStaticData('global').jsearch = {\n    remaining: Number.isFinite(callsLeft) ? callsLeft : 0,\n    resetAt: resetAt || Date.now() + (refused ? 60 * 60 * 1000 : 24 * 60 * 60 * 1000),\n    checkedAt: new Date().toISOString()\n  };\n}\nreturn out;"
       }
     },
     {
@@ -749,7 +755,7 @@
         672
       ],
       "parameters": {
-        "jsCode": "const ctx = $('Search Context').first().json;\nconst remoteOnly = ctx.remoteOnly === true;\n// Countries or cities the person chose. Empty means anywhere in the world.\nconst places = (ctx.locations || []).map(function (p) { return String(p).toLowerCase().trim(); }).filter(Boolean);\nconst PLACE_ALIAS = {\n  uk: ['united kingdom', 'england', 'scotland', 'wales', 'britain'], 'united kingdom': ['uk', 'england', 'britain'],\n  us: ['united states', 'usa'], usa: ['united states', 'us'], 'united states': ['usa', 'us'], america: ['united states', 'usa'],\n  uae: ['united arab emirates', 'dubai', 'abu dhabi'], 'united arab emirates': ['uae', 'dubai', 'abu dhabi'],\n  netherlands: ['holland'], 'south africa': ['za']\n};\nfunction words(s) { return ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }\nfunction inPlace(text) {\n  const t = words(text);\n  return places.some(function (p) {\n    return [p].concat(PLACE_ALIAS[p] || []).some(function (a) { return t.indexOf(words(a)) !== -1; });\n  });\n}\nconst MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;\nconst MAX_JOBS = 40;\nconst now = Date.now();\n\nconst BANNED = ['linkedin.com', 'indeed.com', 'glassdoor.com'];\nconst AGGREGATORS = ['remotive.com', 'remoteok.com', 'remoteok.io', 'arbeitnow.com', 'weworkremotely.com', 'jobberman.com', 'google.com', 'rapidapi.com', 'ziprecruiter.com', 'talent.com', 'jooble.org', 'adzuna.com', 'simplyhired.com', 'monster.com', 'lever.co', 'greenhouse.io', 'workable.com', 'ashbyhq.com', 'smartrecruiters.com', 'recruitee.com', 'bamboohr.com', 'breezy.hr', 'myworkdayjobs.com', 'teamtailor.com', 'jobvite.com', 'applytojob.com', 'workdayjobs.com'].concat(BANNED);\nconst NOISE = ['twitter.com', 'x.com', 'facebook.com', 'instagram.com', 'youtube.com', 'tiktok.com', 't.co', 'bit.ly', 'medium.com', 'imgix.net', 'cloudfront.net', 'amazonaws.com', 'googleusercontent.com', 'gstatic.com', 'wp.com', 'gravatar.com', 'w3.org', 'schema.org'];\nconst FREEMAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'aol.com', 'proton.me', 'protonmail.com', 'ymail.com', 'live.com', 'mail.com'];\n\n// No URL global in the n8n Code sandbox: parse with regex.\nfunction host(u) {\n  const m = /^https?:\\/\\/(?:[^@\\/?#]*@)?([^\\/?#:]+)/i.exec(String(u || '').trim());\n  return m ? m[1].toLowerCase().replace(/^www\\./, '') : '';\n}\nfunction inList(h, list) { return list.some(function (d) { return h === d || h.endsWith('.' + d); }); }\nfunction usable(h) { return !!h && h.indexOf('.') > 0 && !inList(h, AGGREGATORS) && !inList(h, NOISE); }\nfunction cleanUrl(u) {\n  let s = String(u || '').trim();\n  if (!/^https?:\\/\\/[^\\/?#\\s]+/i.test(s)) return '';\n  s = s.split('#')[0];\n  const q = s.indexOf('?');\n  if (q === -1) return s;\n  const kept = s.slice(q + 1).split('&').filter(function (p) {\n    const k = p.split('=')[0];\n    return p && !/^utm_|^ref$|^source$/i.test(k);\n  });\n  return s.slice(0, q) + (kept.length ? '?' + kept.join('&') : '');\n}\n\n// Any job title works. Words are compared after joining common spellings, with a few synonyms.\nfunction norm(s) {\n  return String(s || '').toLowerCase()\n    .replace(/front[\\s-]?end/g, 'frontend').replace(/back[\\s-]?end/g, 'backend').replace(/full[\\s-]?stack/g, 'fullstack')\n    .replace(/dev[\\s-]?ops/g, 'devops').replace(/quality assurance/g, 'qa').replace(/machine learning/g, 'ml')\n    .replace(/user experience/g, 'ux').replace(/user interface/g, 'ui');\n}\nconst SYN = {\n  engineer: ['engineer', 'developer', 'dev', 'programmer'], developer: ['developer', 'engineer', 'dev', 'programmer'],\n  dev: ['dev', 'developer', 'engineer'], programmer: ['programmer', 'developer', 'engineer'],\n  qa: ['qa', 'test', 'tester', 'sdet', 'quality'], tester: ['tester', 'test', 'qa', 'sdet'],\n  devops: ['devops', 'sre', 'site reliability', 'platform engineer'], sre: ['sre', 'site reliability', 'devops'],\n  designer: ['designer', 'design'], analyst: ['analyst', 'analytics'], scientist: ['scientist', 'science'],\n  ml: ['ml', 'machine learning', 'ai'], security: ['security', 'cyber', 'appsec'], manager: ['manager', 'owner', 'lead']\n};\nconst GENERIC = ['senior', 'junior', 'lead', 'mid', 'level', 'remote', 'the', 'and', 'for', 'of', 'principal', 'staff', 'sr', 'jr', 'i', 'ii', 'iii'];\nconst matchers = (ctx.roles || []).map(function (r) {\n  const ws = norm(r).split(/[^a-z0-9+#.]+/).filter(function (w) { return w.length > 1 && GENERIC.indexOf(w) === -1; });\n  return function (t) {\n    const lt = norm(t);\n    return ws.length > 0 && ws.every(function (w) { return (SYN[w] || [w]).some(function (s) { return lt.indexOf(s) !== -1; }); });\n  };\n});\n\nconst EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi;\nconst HIRING = /job|career|hr|recruit|apply|hiring|talent|people|resume|cv/i;\nfunction findEmail(job, domain) {\n  const found = [];\n  (job.links || []).forEach(function (l) { if (/^mailto:/i.test(l)) found.push(l.replace(/^mailto:/i, '').split('?')[0]); });\n  (String(job.description || '').match(EMAIL_RE) || []).forEach(function (e) { found.push(e); });\n  for (const raw of found) {\n    const e = String(raw).trim().toLowerCase().replace(/\\.$/, '');\n    if (!/^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e)) continue;\n    if (/noreply|no-reply|donotreply|privacy|example\\.|\\.png$|\\.jpg$/.test(e)) continue;\n    const local = e.split('@')[0];\n    const ed = e.split('@')[1];\n    if (HIRING.test(local) || (domain && (ed === domain || ed.endsWith('.' + domain)))) return e;\n  }\n  return '';\n}\nfunction findDomain(job, email) {\n  const site = host(job.companyWebsite || '');\n  if (usable(site)) return site;\n  if (email) { const ed = email.split('@')[1]; if (usable(ed) && !inList(ed, FREEMAIL)) return ed; }\n  for (const l of job.links || []) { const h = host(l); if (usable(h)) return h; }\n  const fromUrl = host(job.url || '');\n  return usable(fromUrl) ? fromUrl : '';\n}\n\nconst seenUrl = {};\nconst seenKey = {};\nconst kept = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  if (!j.url || !j.title || !j.company) continue;\n  const url = cleanUrl(j.url);\n  if (!url || inList(host(url), BANNED)) continue;\n  if (!matchers.some(function (fn) { return fn(String(j.title)); })) continue;\n  const posted = new Date(j.postedAt || '').getTime();\n  if (!posted || isNaN(posted) || now - posted > MAX_AGE_MS) continue;\n  const where = (String(j.title) + ' ' + String(j.location || '')).toLowerCase();\n  const looksRemote = j.isRemote === true || /remote|anywhere|worldwide|work from home|distributed/.test(where);\n  const onsite = /hybrid|on-site|onsite|in-office/.test(where);\n  if (remoteOnly && (!looksRemote || onsite)) continue;\n  const openToAll = looksRemote && /worldwide|anywhere|global|work from anywhere/.test(where);\n  if (places.length && !inPlace(j.location) && !inPlace(j.title) && !openToAll) continue;\n  const domain0 = findDomain(j, '');\n  const email = findEmail(j, domain0);\n  const domain = domain0 || findDomain(j, email);\n  if (!domain) continue;\n  const urlKey = url.toLowerCase().replace(/^https?:\\/\\//, '').replace(/\\/$/, '');\n  const pairKey = (String(j.company) + '|' + String(j.title)).toLowerCase().replace(/[^a-z0-9|]+/g, '');\n  if (seenUrl[urlKey] || seenKey[pairKey]) continue;\n  seenUrl[urlKey] = true;\n  seenKey[pairKey] = true;\n  kept.push({ json: {\n    searchId: ctx.searchId,\n    title: String(j.title).slice(0, 200),\n    company: String(j.company).slice(0, 200),\n    location: String(j.location || 'Remote').slice(0, 200),\n    url: url,\n    description: String(j.description || '').slice(0, 4000),\n    applyEmail: email,\n    source: j.source,\n    postedAt: new Date(posted).toISOString(),\n    companyDomain: domain\n  } });\n}\nkept.sort(function (a, b) { return b.json.postedAt.localeCompare(a.json.postedAt); });\nreturn kept.slice(0, MAX_JOBS);\n"
+        "jsCode": "const ctx = $('Search Context').first().json;\nconst remoteOnly = ctx.remoteOnly === true;\n// Countries or cities the person chose. Empty means anywhere in the world.\nconst places = (ctx.locations || []).map(function (p) { return String(p).toLowerCase().trim(); }).filter(Boolean);\nconst PLACE_ALIAS = {\n  uk: ['united kingdom', 'england', 'scotland', 'wales', 'britain'], 'united kingdom': ['uk', 'england', 'britain'],\n  us: ['united states', 'usa'], usa: ['united states', 'us'], 'united states': ['usa', 'us'], america: ['united states', 'usa'],\n  uae: ['united arab emirates', 'dubai', 'abu dhabi'], 'united arab emirates': ['uae', 'dubai', 'abu dhabi'],\n  netherlands: ['holland'], 'south africa': ['za']\n};\n// Accents are dropped first, so \"Zürich\" matches \"Zurich\".\nfunction words(s) { return ' ' + String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }\nfunction inPlace(text) {\n  const t = words(text);\n  return places.some(function (p) {\n    return [p].concat(PLACE_ALIAS[p] || []).some(function (a) { return t.indexOf(words(a)) !== -1; });\n  });\n}\n// Places picked from the website's suggestions: { kind, name, region, country, countryCode, label, countryAliases }.\nconst chosen = (ctx.places || []).filter(function (p) { return p && p.name; });\nfunction has(text, phrase) { const p = words(phrase); return p.trim() !== '' && text.indexOf(p) !== -1; }\nfunction fitsPlace(j, looksRemote) {\n  if (chosen.length === 0) return inPlace(j.location) || inPlace(j.title);\n  // JSearch was asked for that place (with its country code), so its jobs are in it.\n  if (j.source === 'jsearch' && j.searchedPlace) return true;\n  const loc = words(j.location);\n  const all = words(String(j.location || '') + ' ' + String(j.title || ''));\n  return chosen.some(function (p) {\n    if (has(loc, p.name)) return true;\n    const countryNames = [p.country].concat(p.countryAliases || []);\n    if (p.kind === 'country') return countryNames.some(function (n) { return has(all, n); });\n    // A remote job open to the whole country fits a city or state in it.\n    return looksRemote && countryNames.some(function (n) { return has(all, n); });\n  });\n}\nconst MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;\nconst MAX_JOBS = 40;\nconst now = Date.now();\n\nconst BANNED = ['linkedin.com', 'indeed.com', 'glassdoor.com'];\nconst AGGREGATORS = ['remotive.com', 'remoteok.com', 'remoteok.io', 'arbeitnow.com', 'weworkremotely.com', 'jobberman.com', 'google.com', 'rapidapi.com', 'ziprecruiter.com', 'talent.com', 'jooble.org', 'adzuna.com', 'simplyhired.com', 'monster.com', 'lever.co', 'greenhouse.io', 'workable.com', 'ashbyhq.com', 'smartrecruiters.com', 'recruitee.com', 'bamboohr.com', 'breezy.hr', 'myworkdayjobs.com', 'teamtailor.com', 'jobvite.com', 'applytojob.com', 'workdayjobs.com'].concat(BANNED);\nconst NOISE = ['twitter.com', 'x.com', 'facebook.com', 'instagram.com', 'youtube.com', 'tiktok.com', 't.co', 'bit.ly', 'medium.com', 'imgix.net', 'cloudfront.net', 'amazonaws.com', 'googleusercontent.com', 'gstatic.com', 'wp.com', 'gravatar.com', 'w3.org', 'schema.org'];\nconst FREEMAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'aol.com', 'proton.me', 'protonmail.com', 'ymail.com', 'live.com', 'mail.com'];\n\n// No URL global in the n8n Code sandbox: parse with regex.\nfunction host(u) {\n  const m = /^https?:\\/\\/(?:[^@\\/?#]*@)?([^\\/?#:]+)/i.exec(String(u || '').trim());\n  return m ? m[1].toLowerCase().replace(/^www\\./, '') : '';\n}\nfunction inList(h, list) { return list.some(function (d) { return h === d || h.endsWith('.' + d); }); }\nfunction usable(h) { return !!h && h.indexOf('.') > 0 && !inList(h, AGGREGATORS) && !inList(h, NOISE); }\nfunction cleanUrl(u) {\n  let s = String(u || '').trim();\n  if (!/^https?:\\/\\/[^\\/?#\\s]+/i.test(s)) return '';\n  s = s.split('#')[0];\n  const q = s.indexOf('?');\n  if (q === -1) return s;\n  const kept = s.slice(q + 1).split('&').filter(function (p) {\n    const k = p.split('=')[0];\n    return p && !/^utm_|^ref$|^source$/i.test(k);\n  });\n  return s.slice(0, q) + (kept.length ? '?' + kept.join('&') : '');\n}\n\n// Any job title works. Words are compared after joining common spellings, with a few synonyms.\nfunction norm(s) {\n  return String(s || '').toLowerCase()\n    .replace(/front[\\s-]?end/g, 'frontend').replace(/back[\\s-]?end/g, 'backend').replace(/full[\\s-]?stack/g, 'fullstack')\n    .replace(/dev[\\s-]?ops/g, 'devops').replace(/quality assurance/g, 'qa').replace(/machine learning/g, 'ml')\n    .replace(/user experience/g, 'ux').replace(/user interface/g, 'ui');\n}\nconst SYN = {\n  engineer: ['engineer', 'developer', 'dev', 'programmer'], developer: ['developer', 'engineer', 'dev', 'programmer'],\n  dev: ['dev', 'developer', 'engineer'], programmer: ['programmer', 'developer', 'engineer'],\n  qa: ['qa', 'test', 'tester', 'sdet', 'quality'], tester: ['tester', 'test', 'qa', 'sdet'],\n  devops: ['devops', 'sre', 'site reliability', 'platform engineer'], sre: ['sre', 'site reliability', 'devops'],\n  designer: ['designer', 'design'], analyst: ['analyst', 'analytics'], scientist: ['scientist', 'science'],\n  ml: ['ml', 'machine learning', 'ai'], security: ['security', 'cyber', 'appsec'], manager: ['manager', 'owner', 'lead']\n};\nconst GENERIC = ['senior', 'junior', 'lead', 'mid', 'level', 'remote', 'the', 'and', 'for', 'of', 'principal', 'staff', 'sr', 'jr', 'i', 'ii', 'iii'];\nconst matchers = (ctx.roles || []).map(function (r) {\n  const ws = norm(r).split(/[^a-z0-9+#.]+/).filter(function (w) { return w.length > 1 && GENERIC.indexOf(w) === -1; });\n  return function (t) {\n    const lt = norm(t);\n    return ws.length > 0 && ws.every(function (w) { return (SYN[w] || [w]).some(function (s) { return lt.indexOf(s) !== -1; }); });\n  };\n});\n\nconst EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi;\nconst HIRING = /job|career|hr|recruit|apply|hiring|talent|people|resume|cv/i;\nfunction findEmail(job, domain) {\n  const found = [];\n  (job.links || []).forEach(function (l) { if (/^mailto:/i.test(l)) found.push(l.replace(/^mailto:/i, '').split('?')[0]); });\n  (String(job.description || '').match(EMAIL_RE) || []).forEach(function (e) { found.push(e); });\n  for (const raw of found) {\n    const e = String(raw).trim().toLowerCase().replace(/\\.$/, '');\n    if (!/^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e)) continue;\n    if (/noreply|no-reply|donotreply|privacy|example\\.|\\.png$|\\.jpg$/.test(e)) continue;\n    const local = e.split('@')[0];\n    const ed = e.split('@')[1];\n    if (HIRING.test(local) || (domain && (ed === domain || ed.endsWith('.' + domain)))) return e;\n  }\n  return '';\n}\nfunction findDomain(job, email) {\n  const site = host(job.companyWebsite || '');\n  if (usable(site)) return site;\n  if (email) { const ed = email.split('@')[1]; if (usable(ed) && !inList(ed, FREEMAIL)) return ed; }\n  for (const l of job.links || []) { const h = host(l); if (usable(h)) return h; }\n  const fromUrl = host(job.url || '');\n  return usable(fromUrl) ? fromUrl : '';\n}\n\nconst seenUrl = {};\nconst seenKey = {};\nconst kept = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  if (!j.url || !j.title || !j.company) continue;\n  const url = cleanUrl(j.url);\n  if (!url || inList(host(url), BANNED)) continue;\n  if (!matchers.some(function (fn) { return fn(String(j.title)); })) continue;\n  const posted = new Date(j.postedAt || '').getTime();\n  if (!posted || isNaN(posted) || now - posted > MAX_AGE_MS) continue;\n  const where = (String(j.title) + ' ' + String(j.location || '')).toLowerCase();\n  const looksRemote = j.isRemote === true || /remote|anywhere|worldwide|work from home|distributed/.test(where);\n  const onsite = /hybrid|on-site|onsite|in-office/.test(where);\n  if (remoteOnly && (!looksRemote || onsite)) continue;\n  const openToAll = looksRemote && /worldwide|anywhere|global|work from anywhere/.test(where);\n  if ((chosen.length || places.length) && !openToAll && !fitsPlace(j, looksRemote)) continue;\n  const domain0 = findDomain(j, '');\n  const email = findEmail(j, domain0);\n  const domain = domain0 || findDomain(j, email);\n  if (!domain) continue;\n  const urlKey = url.toLowerCase().replace(/^https?:\\/\\//, '').replace(/\\/$/, '');\n  const pairKey = (String(j.company) + '|' + String(j.title)).toLowerCase().replace(/[^a-z0-9|]+/g, '');\n  if (seenUrl[urlKey] || seenKey[pairKey]) continue;\n  seenUrl[urlKey] = true;\n  seenKey[pairKey] = true;\n  kept.push({ json: {\n    searchId: ctx.searchId,\n    title: String(j.title).slice(0, 200),\n    company: String(j.company).slice(0, 200),\n    location: String(j.location || 'Remote').slice(0, 200),\n    url: url,\n    description: String(j.description || '').slice(0, 4000),\n    applyEmail: email,\n    source: j.source,\n    postedAt: new Date(posted).toISOString(),\n    companyDomain: domain\n  } });\n}\nkept.sort(function (a, b) { return b.json.postedAt.localeCompare(a.json.postedAt); });\nreturn kept.slice(0, MAX_JOBS);\n"
       }
     },
     {
@@ -776,8 +782,8 @@
         "options": {
           "batching": {
             "batch": {
-              "batchSize": 5,
-              "batchInterval": 300
+              "batchSize": 40,
+              "batchInterval": 0
             }
           },
           "redirect": {
@@ -792,7 +798,7 @@
               "responseFormat": "text"
             }
           },
-          "timeout": 10000
+          "timeout": 8000
         }
       }
     },
@@ -833,7 +839,7 @@
           ]
         },
         "batching": {
-          "batchSize": 5
+          "batchSize": 40
         }
       }
     },
@@ -871,14 +877,14 @@
         672
       ],
       "parameters": {
-        "jsCode": "const out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  const text = (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  let score = NaN;\n  let reason = '';\n  try {\n    const p = JSON.parse(m ? m[0] : text);\n    score = Math.max(0, Math.min(100, Math.round(Number(p.score))));\n    reason = String(p.reason || '').slice(0, 300);\n  } catch (e) { continue; }\n  if (!Number.isFinite(score) || score < 70) continue;\n  const job = $('Keep Live Jobs').itemMatching(i).json;\n  out.push({ json: Object.assign({}, job, { score: score, reason: reason }) });\n}\nreturn out;"
+        "jsCode": "// Reads {\"score\", \"reason\"} from a Claude reply. A reply sometimes holds a second, corrected answer,\n// or broken JSON (a stray quote): take the last answer that parses, else read the fields directly.\nfunction readScore(text) {\n  text = String(text || '');\n  const blocks = text.match(/\\{[^{}]*\\}/g) || [];\n  for (let k = blocks.length - 1; k >= 0; k--) {\n    try {\n      const p = JSON.parse(blocks[k]);\n      const s = Math.round(Number(p.score));\n      if (p.score !== null && p.score !== undefined && p.score !== '' && Number.isFinite(s)) {\n        return { score: Math.max(0, Math.min(100, s)), reason: String(p.reason || '') };\n      }\n    } catch (e) {}\n  }\n  const scores = Array.from(text.matchAll(/\"score\"\\s*:\\s*\"?(\\d{1,3})/g));\n  if (scores.length === 0) return null;\n  const reasons = Array.from(text.matchAll(/\"reason\"\\s*:\\s*\"([^\"]*)/g));\n  return {\n    score: Math.max(0, Math.min(100, Number(scores[scores.length - 1][1]))),\n    reason: reasons.length ? reasons[reasons.length - 1][1] : ''\n  };\n}\nfunction replyText(r) {\n  return (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n}\n\nconst out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const got = readScore(replyText(items[i].json || {}));\n  if (!got || got.score < 70) continue;\n  const job = $('Keep Live Jobs').itemMatching(i).json;\n  out.push({ json: Object.assign({}, job, { score: got.score, reason: got.reason.slice(0, 300) }) });\n}\nreturn out;"
       }
     },
     {
       "id": "57a92213-1b8a-4570-ac4e-8b4e5319ddf7",
       "name": "Upsert Job",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         4064,
         672
@@ -921,26 +927,37 @@
         512
       ],
       "parameters": {
-        "jsCode": "const ctx = $('Search Context').first().json;\nfunction esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\nconst jobs = $input.all().map(function (i) { return i.json; }).sort(function (a, b) { return b.score - a.score; });\nconst cell = 'padding:10px 12px;border-bottom:1px solid #DCEBF5;vertical-align:top;';\nconst rows = jobs.map(function (j) {\n  const bg = j.score >= 85 ? '#F5E663' : '#DCEBF5';\n  return '<tr>' +\n    '<td style=\"' + cell + '\"><a href=\"' + esc(j.url) + '\" style=\"color:#0B1F3A;font-weight:600;\">' + esc(j.title) + '</a>' +\n    '<div style=\"color:#4A6584;font-size:13px;margin-top:3px;\">' + esc(j.reason) + '</div></td>' +\n    '<td style=\"' + cell + 'color:#13294B;\">' + esc(j.company) + '</td>' +\n    '<td style=\"' + cell + 'text-align:center;\"><span style=\"display:inline-block;min-width:36px;padding:3px 8px;border-radius:999px;background:' + bg + ';color:#0B1F3A;font-weight:700;\">' + j.score + '</span></td>' +\n    '</tr>';\n}).join('');\nconst html = '<div style=\"font-family:Arial,Helvetica,sans-serif;color:#13294B;max-width:680px;\">' +\n  '<h2 style=\"color:#0B1F3A;margin:0 0 6px;\">' + jobs.length + ' job ' + (jobs.length === 1 ? 'match' : 'matches') + ' scored 70+</h2>' +\n  '<p style=\"margin:0 0 16px;\">' + esc((ctx.roles || []).join(', ')) + ' roles ' + ((ctx.locations || []).length ? 'in ' + esc(ctx.locations.join(', ')) : 'anywhere in the world') + (ctx.remoteOnly ? ' (remote only)' : '') + ', scored against your CV. Highest scores first.</p>' +\n  '<table style=\"border-collapse:collapse;width:100%;\"><thead><tr style=\"background:#0B1F3A;color:#FFFFFF;text-align:left;\">' +\n  '<th style=\"padding:10px 12px;\">Role</th><th style=\"padding:10px 12px;\">Company</th><th style=\"padding:10px 12px;\">Score</th></tr></thead>' +\n  '<tbody>' + rows + '</tbody></table>' +\n  '<p style=\"margin-top:16px;color:#4A6584;font-size:13px;\">Search ID ' + esc(ctx.searchId) + '</p></div>';\nreturn [{ json: { subject: 'Your job matches: ' + jobs.length + ' roles scored 70+', html: html, count: jobs.length } }];"
+        "jsCode": "// Builds the match email (HTML + plain text), its subject and the inbox preview line.\n// Email-safe: tables for layout, inline styles, system fonts, no images.\nconst ctx = $('Search Context').first().json;\nconst SITE = 'https://job-search.13.140.216.48.sslip.io';\nconst SHOW = 10;\nconst FONT = \"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif\";\nconst C = { navy: '#0B1F3A', ink: '#13294B', soft: '#4A6584', glacier: '#DCEBF5', glacier2: '#C9DDEC', mist: '#F3F8FC', lemon: '#F5E663', white: '#FFFFFF' };\n\nfunction esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'); }\nfunction safeUrl(u) { u = String(u || ''); return /^https?:\\/\\//i.test(u) ? u : SITE; }\nfunction plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }\nfunction listText(items, more) {\n  items = items.filter(Boolean);\n  if (items.length <= 2) return items.join(' and ');\n  return items[0] + ' and ' + (items.length - 1) + ' ' + more;\n}\nfunction clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }\n\n// Only jobs this person hasn't been sent before. The 07:00 run sees the past week's jobs again,\n// so with nothing new there is no email; older matches stay on the results page.\nconst fresh = $input.all().map(function (i) { return i.json; })\n  .filter(function (j) { return j.isNew; })\n  .sort(function (a, b) { return b.score - a.score; });\nif (fresh.length === 0) return [];\nconst lead = fresh[0];\nconst shown = fresh.slice(0, SHOW);\nconst roles = listText(ctx.roles || [], 'more');\nconst places = ctx.locations || [];\n// \"Remote Data Analyst roles in Nigeria\" / \"Data Analyst roles anywhere in the world\"\nconst scope = (ctx.remoteOnly ? 'remote ' : '') + roles + ' roles ' + (places.length ? 'in ' + listText(places, 'other places') : (ctx.remoteOnly ? 'anywhere' : 'anywhere in the world'));\nconst firstName = String(ctx.name || '').trim().split(/\\s+/)[0];\nconst resultsUrl = SITE + '/results/' + encodeURIComponent(ctx.searchId);\n// Opens a page with a Stop button (mail scanners open links, so the link itself changes nothing).\nconst stopUrl = SITE + '/stop/' + encodeURIComponent(ctx.searchId);\n\nconst heading = plural(fresh.length, 'new match', 'new matches');\nconst subject = heading + ' for ' + clip(roles, 60) + ', top score ' + lead.score;\nconst preheader = 'Top match: ' + clip(lead.title, 70) + ' at ' + clip(lead.company, 40) + ' · ' + clip(lead.location || 'Remote', 40) + ' · ' + lead.score + '/100';\n\nconst intro = esc(scope.charAt(0).toUpperCase() + scope.slice(1)) + ', scored against your CV. Highest scores first.';\n\nfunction badge(score) {\n  const bg = score >= 85 ? C.lemon : C.glacier2;\n  return '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' +\n    '<td align=\"center\" valign=\"middle\" width=\"44\" height=\"28\" style=\"width:44px;height:28px;border-radius:14px;background:' + bg + ';color:' + C.navy + ';font:700 14px/28px ' + FONT + ';\">' + score + '</td>' +\n    '</tr></table>';\n}\nfunction card(j) {\n  const url = esc(safeUrl(j.url));\n  const meta = esc(j.company) + ' · ' + esc(j.location || 'Remote');\n  return '<tr><td class=\"px\" style=\"padding:0 24px 12px;\">' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.mist + ';border-radius:12px;\"><tr>' +\n    '<td width=\"60\" valign=\"top\" style=\"width:60px;padding:16px 0 16px 16px;\">' + badge(j.score) + '</td>' +\n    '<td valign=\"top\" style=\"padding:14px 16px 16px 4px;font-family:' + FONT + ';\">' +\n    '<a href=\"' + url + '\" style=\"color:' + C.navy + ';font-size:16px;line-height:1.35;font-weight:700;text-decoration:none;\">' + esc(j.title) + '</a>' +\n    '<div style=\"margin-top:4px;font-size:14px;line-height:1.4;color:' + C.soft + ';\">' + meta + '</div>' +\n    (j.reason ? '<div style=\"margin-top:8px;font-size:14px;line-height:1.5;color:' + C.ink + ';\">' + esc(j.reason) + '</div>' : '') +\n    '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:12px;\"><tr>' +\n    '<td style=\"border-radius:8px;background:' + C.navy + ';\"><a href=\"' + url + '\" style=\"display:inline-block;padding:9px 16px;font:600 14px/1.2 ' + FONT + ';color:' + C.white + ';text-decoration:none;border-radius:8px;\">View job</a></td>' +\n    '</tr></table>' +\n    '</td></tr></table></td></tr>';\n}\n\nconst ctaLabel = fresh.length > shown.length ? 'See all ' + fresh.length + ' new matches on your results page' : 'See all your matches on the results page';\nconst filler = new Array(80).join('&#847;&zwnj;&nbsp;');\n\nconst html = '<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">' +\n  '<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">' +\n  '<meta name=\"color-scheme\" content=\"light only\"><meta name=\"supported-color-schemes\" content=\"light only\">' +\n  '<title>' + esc(subject) + '</title>' +\n  // Phones: the white card runs edge to edge and the side padding shrinks (Gmail, Apple Mail and Outlook apps read this).\n  '<style>@media only screen and (max-width:480px){.wrap{padding:0 !important}.box{border-radius:0 !important}.px{padding-left:16px !important;padding-right:16px !important}}</style>' +\n  '</head>' +\n  '<body style=\"margin:0;padding:0;background:' + C.glacier + ';\">' +\n  '<div style=\"display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:' + C.glacier + ';opacity:0;\">' + esc(preheader) + filler + '</div>' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.glacier + ';\"><tr><td class=\"wrap\" align=\"center\" style=\"padding:24px 12px;\">' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" class=\"box\" style=\"max-width:600px;background:' + C.white + ';border-radius:16px;overflow:hidden;\">' +\n  // Header\n  '<tr><td class=\"px\" style=\"background:' + C.navy + ';padding:18px 24px;font:600 18px/1.2 ' + FONT + ';color:' + C.white + ';letter-spacing:-0.01em;\">' +\n  '<a href=\"' + SITE + '\" style=\"color:' + C.white + ';text-decoration:none;\">Job Search</a></td></tr>' +\n  // Intro\n  '<tr><td class=\"px\" style=\"padding:28px 24px 20px;font-family:' + FONT + ';color:' + C.ink + ';\">' +\n  (firstName ? '<div style=\"font-size:15px;line-height:1.5;margin:0 0 6px;\">Hi ' + esc(firstName) + ',</div>' : '') +\n  '<div style=\"font-size:26px;line-height:1.2;font-weight:700;color:' + C.navy + ';letter-spacing:-0.01em;margin:0 0 8px;\">' + heading + '</div>' +\n  '<div style=\"font-size:15px;line-height:1.55;margin:0;\">' + intro + '</div>' +\n  '</td></tr>' +\n  // Cards\n  shown.map(card).join('') +\n  // Results page\n  '<tr><td class=\"px\" style=\"padding:8px 24px 28px;\">' +\n  '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' +\n  '<td style=\"border-radius:10px;background:' + C.lemon + ';\"><a href=\"' + esc(resultsUrl) + '\" style=\"display:inline-block;padding:13px 20px;font:700 15px/1.2 ' + FONT + ';color:' + C.navy + ';text-decoration:none;border-radius:10px;\">' + ctaLabel + '</a></td>' +\n  '</tr></table></td></tr>' +\n  '</table>' +\n  // Footer\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width:600px;\"><tr><td class=\"px\" style=\"padding:18px 24px 8px;font:13px/1.55 ' + FONT + ';color:' + C.soft + ';\">' +\n  'You get this because you searched for ' + esc(roles) + ' on <a href=\"' + SITE + '\" style=\"color:' + C.soft + ';\">Job Search</a>. ' +\n  'Your newest search runs again every morning at 07:00 Lagos time, and you get an email only when it finds new matches. ' +\n  '<a href=\"' + esc(stopUrl) + '\" style=\"color:' + C.soft + ';\">Stop daily emails</a>' +\n  '</td></tr></table>' +\n  '</td></tr></table></body></html>';\n\n// Plain-text copy for mail apps that show text only (also helps keep it out of spam).\nconst text = [\n  firstName ? 'Hi ' + firstName + ',' : '',\n  '',\n  heading + ': ' + scope + ', scored against your CV. Highest scores first.',\n  '',\n].concat(shown.map(function (j) {\n  return j.score + '  ' + j.title + ' - ' + j.company + ' · ' + (j.location || 'Remote') +\n    (j.reason ? '\\n    ' + j.reason : '') + '\\n    ' + safeUrl(j.url) + '\\n';\n})).concat([\n  ctaLabel + ': ' + resultsUrl,\n  '',\n  'Your newest search runs again every morning at 07:00 Lagos time, and you get an email only when it finds new matches.',\n  'Stop daily emails: ' + stopUrl,\n]).join('\\n').replace(/^\\n+/, '');\n\nreturn [{ json: { subject: subject, preheader: preheader, html: html, text: text, count: fresh.length } }];\n"
       }
     },
     {
       "id": "20fb6f06-876e-466d-b08e-ffe61eb573a8",
       "name": "Send Digest Email",
-      "webhookId": "6d6936b7-8d4b-45cd-b857-29a29fd896db",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
+      "webhookId": "156f776f-3eb1-496c-8ba1-79c784f94bc7",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "onError": "continueRegularOutput",
       "position": [
         3344,
         512
       ],
       "parameters": {
-        "sendTo": "={{ $(\"Search Context\").first().json.email }}",
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "Job Search <sender@example.com>",
+        "toEmail": "={{ $(\"Search Context\").first().json.email }}",
         "subject": "={{ $json.subject }}",
-        "message": "={{ $json.html }}",
+        "emailFormat": "both",
+        "html": "={{ $json.html }}",
         "options": {
           "appendAttribution": false
+        },
+        "text": "={{ $json.text }}"
+      },
+      "credentials": {
+        "smtp": {
+          "id": "u3gr8Cs8u6ujf58Y",
+          "name": "Gmail SMTP (Job Search sender)"
         }
       }
     },
@@ -1053,7 +1070,7 @@
       "id": "8f621516-8f25-4769-b657-3c57bd6ffcf6",
       "name": "Save Draft Application",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         3920,
         704
@@ -1083,7 +1100,7 @@
         704
       ],
       "parameters": {
-        "jsCode": "const ctx = $('Search Context').first().json;\nreturn $input.all().map(function (r, i) {\n  const draft = $('Parse Draft').itemMatching(i).json;\n  return { json: Object.assign({}, draft, {\n    applicationId: r.json.id,\n    cvKey: ctx.cvKey,\n    approverEmail: ctx.email,\n    candidateName: ctx.name\n  }) };\n});"
+        "jsCode": "// One approval request per drafted application. Also builds the approval email (subject + HTML):\n// n8n puts the HTML in its own centred card (about 400px wide) and adds Decline / Approve buttons below it.\nconst ctx = $('Search Context').first().json;\nconst FONT = \"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif\";\nconst C = { navy: '#0B1F3A', ink: '#13294B', soft: '#4A6584', glacier2: '#C9DDEC', mist: '#F3F8FC', lemon: '#F5E663' };\n\nfunction esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'); }\nfunction safeUrl(u) { u = String(u || ''); return /^https?:\\/\\//i.test(u) ? u : ''; }\n// n8n wraps the message in white-space:pre-line, so the HTML must not contain line breaks of its own.\nfunction lines(s) { return esc(String(s || '').replace(/\\r/g, '')).replace(/\\n/g, '<br>'); }\n\nfunction approvalEmail(d) {\n  const url = safeUrl(d.jobUrl);\n  const score = Number(d.score) || 0;\n  const badge = '<td align=\"center\" valign=\"middle\" width=\"44\" height=\"28\" style=\"width:44px;height:28px;border-radius:14px;background:' +\n    (score >= 85 ? C.lemon : C.glacier2) + ';color:' + C.navy + ';font:700 14px/28px ' + FONT + ';\">' + score + '</td>';\n  return '<div style=\"text-align:left;color:' + C.ink + ';font:15px/1.5 ' + FONT + ';white-space:normal;\">' +\n    '<div style=\"font-size:15px;font-weight:600;color:' + C.navy + ';margin:0 0 14px;\">Job Search</div>' +\n    '<div style=\"font-size:22px;line-height:1.25;font-weight:700;color:' + C.navy + ';margin:0 0 14px;\">Send this application?</div>' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.mist + ';border-radius:12px;\"><tr>' +\n    '<td width=\"60\" valign=\"top\" style=\"width:60px;padding:14px 0 14px 14px;\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' + badge + '</tr></table></td>' +\n    '<td valign=\"top\" style=\"padding:12px 14px 14px 4px;font-family:' + FONT + ';\">' +\n    '<div style=\"font-size:16px;line-height:1.35;font-weight:700;color:' + C.navy + ';\">' + esc(d.jobTitle) + '</div>' +\n    '<div style=\"margin-top:2px;font-size:14px;color:' + C.soft + ';\">' + esc(d.company) + '</div>' +\n    (url ? '<div style=\"margin-top:8px;font-size:14px;\"><a href=\"' + esc(url) + '\" style=\"color:' + C.navy + ';font-weight:600;\">Open the job post</a></div>' : '') +\n    '</td></tr></table>' +\n    '<div style=\"margin:16px 0;font-size:15px;line-height:1.55;\">If you approve, this email goes to <strong style=\"color:' + C.navy + ';\">' + esc(d.toEmail) + '</strong> ' +\n    'from your name, with your CV attached. Replies come straight to you. If you decline, nothing is sent. This request stays open for 7 days.</div>' +\n    '<div style=\"background:' + C.mist + ';border-radius:12px;padding:14px 16px;\">' +\n    '<div style=\"font-size:13px;color:' + C.soft + ';\">Subject</div>' +\n    '<div style=\"font-size:15px;font-weight:600;color:' + C.navy + ';margin:0 0 10px;\">' + esc(d.subject) + '</div>' +\n    '<div style=\"font-size:14px;line-height:1.6;color:' + C.ink + ';\">' + lines(d.body) + '</div>' +\n    '</div></div>';\n}\n\nreturn $input.all().map(function (r, i) {\n  const draft = $('Parse Draft').itemMatching(i).json;\n  return { json: Object.assign({}, draft, {\n    applicationId: r.json.id,\n    cvKey: ctx.cvKey,\n    approverEmail: ctx.email,\n    candidateName: ctx.name,\n    approvalSubject: String('Approve your application: ' + draft.jobTitle + ' at ' + draft.company + ' (' + draft.score + ')').replace(/[\\r\\n]+/g, ' ').slice(0, 200),\n    approvalHtml: approvalEmail(draft)\n  }) };\n});\n"
       }
     },
     {
@@ -1127,18 +1144,20 @@
     {
       "id": "cf539d9e-fc0f-4050-929d-204592ab87d3",
       "name": "Ask Me To Approve",
-      "webhookId": "35e286f7-2f4f-4aa0-84b8-a33777741fc0",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
+      "webhookId": "16c79b6d-e3a4-46e3-93a3-a66657df8e06",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
         496,
         1312
       ],
       "parameters": {
+        "resource": "email",
         "operation": "sendAndWait",
-        "sendTo": "={{ $json.approverEmail }}",
-        "subject": "=Approve application: {{ $json.jobTitle }} at {{ $json.company }} (score {{ $json.score }})",
-        "message": "=<p><strong>{{ $json.jobTitle }}</strong> at {{ $json.company }}, match score {{ $json.score }}.<br><a href=\"{{ $json.jobUrl }}\">Open the job post</a></p><p>If you approve, this email goes to <strong>{{ $json.toEmail }}</strong> with your CV attached.</p><p><strong>Subject:</strong> {{ $json.subject }}</p><div style=\"white-space:pre-wrap;border-left:3px solid #0B1F3A;padding-left:12px;\">{{ $json.body }}</div>",
+        "fromEmail": "Job Search <sender@example.com>",
+        "toEmail": "={{ $json.approverEmail }}",
+        "subject": "={{ $json.approvalSubject }}",
+        "message": "={{ $json.approvalHtml }}",
         "approvalOptions": {
           "values": {
             "approvalType": "double",
@@ -1153,6 +1172,12 @@
             }
           },
           "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "u3gr8Cs8u6ujf58Y",
+          "name": "Gmail SMTP (Job Search sender)"
         }
       }
     },
@@ -1192,7 +1217,7 @@
       "id": "ec8d2680-9c3a-4fe9-9915-dae2bf1124ae",
       "name": "Mark Approved",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         944,
         1312
@@ -1248,27 +1273,31 @@
     {
       "id": "68bc94a9-ae63-4f1d-aa99-090fc241fe57",
       "name": "Send Application",
-      "webhookId": "2e03f711-19bb-47e3-b5b6-28829ea5df72",
-      "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.2,
+      "webhookId": "121485b4-1156-4dc6-a02b-5abe57124087",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
       "position": [
         1616,
         1312
       ],
       "parameters": {
-        "sendTo": "={{ $(\"When Run By This Workflow\").first().json.toEmail }}",
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "={{ '\"' + (String($(\"When Run By This Workflow\").first().json.candidateName || '').replace(/[\"\\\\<>\\r\\n]/g, '').trim() || 'Job applicant') + '\" <sender@example.com>' }}",
+        "toEmail": "={{ $(\"When Run By This Workflow\").first().json.toEmail }}",
         "subject": "={{ $(\"When Run By This Workflow\").first().json.subject }}",
-        "emailType": "text",
-        "message": "={{ $(\"When Run By This Workflow\").first().json.body }}",
+        "emailFormat": "text",
+        "text": "={{ $(\"When Run By This Workflow\").first().json.body }}",
         "options": {
           "appendAttribution": false,
-          "attachmentsUi": {
-            "attachmentsBinary": [
-              {}
-            ]
-          },
-          "senderName": "={{ $(\"When Run By This Workflow\").first().json.candidateName }}",
+          "fileAttachments": "data",
           "replyTo": "={{ $(\"When Run By This Workflow\").first().json.approverEmail }}"
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "u3gr8Cs8u6ujf58Y",
+          "name": "Gmail SMTP (Job Search sender)"
         }
       }
     },
@@ -1276,7 +1305,7 @@
       "id": "bbf04663-b3a7-426b-a3bf-41df2a542cd2",
       "name": "Mark Sent",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         1840,
         1312
@@ -1341,24 +1370,35 @@
               "batchInterval": 1200
             }
           },
-          "timeout": 90000
+          "timeout": 90000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
         },
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.params) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UcxEjfpLCWVnPujK",
+          "name": "RapidAPI (JSearch)"
+        }
       }
     },
     {
       "id": "052cee08-c599-4e9f-9b49-b4e403948333",
       "name": "Load Search Row",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.9,
+      "typeVersion": 2.8,
       "position": [
         896,
         384
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, name, email, cv_key, roles, locations, remote_only FROM searches WHERE id = $1::uuid",
+        "query": "SELECT id, name, email, cv_key, roles, locations, places, remote_only FROM searches WHERE id = $1::uuid",
         "options": {
           "queryReplacement": "={{ $json.searchId }}"
         }
@@ -1380,7 +1420,7 @@
         1500
       ],
       "parameters": {
-        "jsCode": "// Runs after the main branch, so readable jobs are still saved and emailed.\n// Fails the execution when any Claude reply had no usable score.\nconst items = $input.all();\nconst bad = [];\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  const text = (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  let score = NaN;\n  try { score = Math.round(Number(JSON.parse(m ? m[0] : text).score)); } catch (e) {}\n  if (Number.isFinite(score)) continue;\n  const job = $('Keep Live Jobs').itemMatching(i).json;\n  const why = r.error ? String(r.error.message || r.error).slice(0, 120) : 'no usable score in reply';\n  bad.push(job.title + ' at ' + job.company + ' (' + why + ')');\n}\nif (bad.length > 0) {\n  throw new Error(bad.length + ' of ' + items.length + ' jobs were not scored: ' + bad.join('; '));\n}\nreturn [];"
+        "jsCode": "// Runs after the main branch, so readable jobs are already saved and emailed.\n// One unreadable reply no longer fails the run. The run fails only when most replies are unreadable\n// (for example the OpenRouter credit ran out), so that shows up in the executions list.\n// Reads {\"score\", \"reason\"} from a Claude reply. A reply sometimes holds a second, corrected answer,\n// or broken JSON (a stray quote): take the last answer that parses, else read the fields directly.\nfunction readScore(text) {\n  text = String(text || '');\n  const blocks = text.match(/\\{[^{}]*\\}/g) || [];\n  for (let k = blocks.length - 1; k >= 0; k--) {\n    try {\n      const p = JSON.parse(blocks[k]);\n      const s = Math.round(Number(p.score));\n      if (p.score !== null && p.score !== undefined && p.score !== '' && Number.isFinite(s)) {\n        return { score: Math.max(0, Math.min(100, s)), reason: String(p.reason || '') };\n      }\n    } catch (e) {}\n  }\n  const scores = Array.from(text.matchAll(/\"score\"\\s*:\\s*\"?(\\d{1,3})/g));\n  if (scores.length === 0) return null;\n  const reasons = Array.from(text.matchAll(/\"reason\"\\s*:\\s*\"([^\"]*)/g));\n  return {\n    score: Math.max(0, Math.min(100, Number(scores[scores.length - 1][1]))),\n    reason: reasons.length ? reasons[reasons.length - 1][1] : ''\n  };\n}\nfunction replyText(r) {\n  return (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n}\n\nconst items = $input.all();\nconst bad = [];\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  if (readScore(replyText(r))) continue;\n  const job = $('Keep Live Jobs').itemMatching(i).json;\n  const why = r.error ? String(r.error.message || r.error).slice(0, 120) : 'no usable score in reply';\n  bad.push(job.title + ' at ' + job.company + ' (' + why + ')');\n}\nif (items.length > 0 && bad.length * 2 > items.length) {\n  throw new Error(bad.length + ' of ' + items.length + ' jobs were not scored: ' + bad.join('; '));\n}\nreturn [{ json: { checked: items.length, unreadable: bad.length, notes: bad } }];"
       }
     },
     {
@@ -1440,6 +1480,31 @@
           "combinator": "and"
         },
         "options": {}
+      }
+    },
+    {
+      "id": "dce52260-bbdb-473a-8acc-7453a3101a77",
+      "name": "Mark Search Done",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        4512,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE searches SET status = 'done', updated_at = now() WHERE id = $1::uuid",
+        "options": {
+          "queryReplacement": "={{ $('Search Context').first().json.searchId }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "uWUW0amy0juwNFZp",
+          "name": "Job Search Postgres (Coolify)"
+        }
       }
     }
   ],
@@ -1906,6 +1971,11 @@
       "main": [
         [
           {
+            "node": "Mark Search Done",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "Build Digest Email",
             "type": "main",
             "index": 0
@@ -2117,6 +2187,17 @@
         [
           {
             "node": "Ask Me To Approve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Unreadable Scores": {
+      "main": [
+        [
+          {
+            "node": "Mark Search Done",
             "type": "main",
             "index": 0
           }

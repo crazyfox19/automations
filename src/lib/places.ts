@@ -25,6 +25,8 @@ export type Place = {
 export type Suggestion = { id: string; label: string; name: string; detail: string };
 
 type Entry = Place & {
+  /** The name shown in the suggestion list: "Lagos State" for the state, "Lagos" for the city. */
+  title: string;
   key: string;
   alt: string | null;
   /** Normalized words of the region, country and its aliases, for "Delaware US" style queries. */
@@ -43,6 +45,24 @@ const MAX_SUGGESTIONS = 8;
 const KIND_LABEL: Record<PlaceKind, string> = { country: "Country", region: "State or region", city: "City" };
 // Words that join a place to its country in a query ("Delaware in US").
 const JOINERS = new Set(["in", "of"]);
+
+// What a country calls its first-level regions, where they are all one kind. A region that shares its name
+// with a city inside it is labelled with this word ("Lagos State, Nigeria" next to the city "Lagos, Nigeria"),
+// and the word also finds regions in queries ("Washington state"). Elsewhere the word is "region".
+const REGION_WORD: Record<string, string> = {
+  ...Object.fromEntries(["NG", "US", "BR", "MX", "AU"].map((cc) => [cc, "State"])),
+  ...Object.fromEntries(["TR", "NL", "CA", "AR", "IR", "DZ", "AO", "BG", "AF", "CU"].map((cc) => [cc, "Province"])),
+  ...Object.fromEntries(["EG", "IQ", "SY", "JO", "YE", "KW", "OM", "BH", "LB", "TN"].map((cc) => [cc, "Governorate"])),
+  ...Object.fromEntries(["KE", "SE", "NO", "LT"].map((cc) => [cc, "County"])),
+  JP: "Prefecture",
+  AE: "Emirate",
+};
+// Regions that are not of their country's usual kind.
+const NOT_USUAL_KIND = new Set(["MX:Mexico City"]);
+
+function regionWord(cc: string, name: string) {
+  return (!NOT_USUAL_KIND.has(`${cc}:${name}`) && REGION_WORD[cc]) || "region";
+}
 
 export function normalize(text: string) {
   return text
@@ -75,6 +95,7 @@ function load() {
       countryCode: code,
       label: name,
       countryAliases: aliases,
+      title: name,
       key: normalize(name),
       // An alias like "USA" also finds the country by name.
       alt: null,
@@ -88,10 +109,20 @@ function load() {
   }
 
   const regionNames = new Map<string, string>();
+  for (const [cc, admin1, name] of data.regions) regionNames.set(`${cc}.${admin1}`, name);
+  // Regions with a city of the same name inside them (Lagos, Istanbul): the city's label leaves the region
+  // out ("Lagos, Nigeria"), so the region's label needs its kind to tell the two apart.
+  const sharesCityName = new Set<string>();
+  for (const [, name, , cc, admin1] of data.cities) {
+    const regionName = regionNames.get(`${cc}.${admin1}`);
+    if (regionName && normalize(regionName) === normalize(name)) sharesCityName.add(`${cc}.${admin1}`);
+  }
+
   for (const [cc, admin1, name, ascii, population] of data.regions) {
     const country = countries.get(cc);
     if (!country) continue;
-    regionNames.set(`${cc}.${admin1}`, name);
+    const word = regionWord(cc, name);
+    const title = sharesCityName.has(`${cc}.${admin1}`) ? `${name} ${word}` : name;
     entries.push({
       id: `r:${cc}.${admin1}`,
       kind: "region",
@@ -99,11 +130,12 @@ function load() {
       region: null,
       country: country.name,
       countryCode: cc,
-      label: `${name}, ${country.name}`,
+      label: `${title}, ${country.name}`,
       countryAliases: country.aliases,
+      title,
       key: normalize(name),
       alt: ascii ? normalize(ascii) : null,
-      context: words(country.name, ...country.aliases, cc),
+      context: words(country.name, ...country.aliases, cc, word),
       // Weighted down, so a big city comes before the region that shares its name (Lagos, São Paulo).
       rank: Math.log10(population * 0.25 + 10),
     });
@@ -123,6 +155,7 @@ function load() {
       countryCode: cc,
       label: [name, region, country.name].filter(Boolean).join(", "),
       countryAliases: country.aliases,
+      title: name,
       key: normalize(name),
       alt: ascii ? normalize(ascii) : null,
       context: words(regionName, country.name, ...country.aliases, cc),
@@ -143,7 +176,7 @@ export function warmPlaces() {
 
 function toSuggestion(e: Entry): Suggestion {
   const where = e.kind === "country" ? "" : ` · ${[e.region, e.country].filter(Boolean).join(", ")}`;
-  return { id: e.id, label: e.label, name: e.name, detail: `${KIND_LABEL[e.kind]}${where}` };
+  return { id: e.id, label: e.label, name: e.title, detail: `${KIND_LABEL[e.kind]}${where}` };
 }
 
 /**

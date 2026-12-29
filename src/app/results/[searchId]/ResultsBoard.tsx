@@ -276,7 +276,7 @@ function EmptyState({ search }: { search: Payload["search"] }) {
       <h2 className="text-2xl font-semibold text-navy">Searching for matches…</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
         We’re checking job boards for {searchedFor(search)}, then scoring each one against your CV. This usually
-        takes a few minutes. New matches show up here automatically.
+        takes about a minute. New matches show up here automatically.
       </p>
       <div className="mt-6 h-2 w-full max-w-sm overflow-hidden rounded-full bg-glacier" aria-hidden>
         <div className="h-full w-1/3 animate-pulse rounded-full bg-navy motion-reduce:animate-none" />
