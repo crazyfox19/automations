@@ -3,13 +3,27 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScoreBadge } from "@/components/ScoreBadge";
-import { JOBS_MAX, JOBS_PAGE } from "@/lib/validation";
+import { JOBS_MAX, JOBS_PAGE, MIN_SCORE } from "@/lib/validation";
 
-/** While a search runs, check every 3 seconds; once it's finished, every 15 (job statuses still change). */
-const SEARCHING_MS = 3_000;
+/** While a search runs, check every 1.5 seconds; once it's finished, every 15 (job statuses still change). */
+const SEARCHING_MS = 1_500;
 const REFRESH_MS = 15_000;
-/** Runs take about a minute. After three, treat the search as finished even if n8n never marked it done. */
-const SEARCH_LIMIT_MS = 3 * 60_000;
+/** Runs take about 10 seconds. After 90, treat the search as finished even if n8n never marked it done. */
+const SEARCH_LIMIT_MS = 90_000;
+/** Statuses n8n sets when a search has ended (see the Search model in prisma/schema.prisma). */
+const FINISHED = ["done", "failed", "no_cv_text"];
+
+/** Names of the job boards, as the jobs table stores them. */
+const SOURCE_NAMES: Record<string, string> = {
+  himalayas: "Himalayas",
+  weworkremotely: "We Work Remotely",
+  remoteok: "RemoteOK",
+  arbeitnow: "Arbeitnow",
+  remotive: "Remotive",
+  jobicy: "Jobicy",
+  workingnomads: "Working Nomads",
+  jsearch: "JSearch",
+};
 
 type Job = {
   id: string;
@@ -19,11 +33,19 @@ type Job = {
   score: number | null;
   reason: string | null;
   url: string;
+  source: string | null;
   status: string;
 };
 
 type Payload = {
-  search: { status: string; roles: string[]; locations: string[]; remoteOnly: boolean; createdAt: string };
+  search: {
+    status: string;
+    roles: string[];
+    extraRoles: string[];
+    locations: string[];
+    remoteOnly: boolean;
+    createdAt: string;
+  };
   /** The top jobs only; `total` counts them all. */
   jobs: Job[];
   total: number;
@@ -55,7 +77,7 @@ const count = (n: number) => n.toLocaleString();
 
 /** Uses the server's clock (fetchedAt), so a wrong clock on the phone can't stop or stretch the fast checks. */
 function isSearching(data: Payload) {
-  if (data.search.status === "done" || data.search.status === "failed") return false;
+  if (FINISHED.includes(data.search.status)) return false;
   return Date.parse(data.fetchedAt) - Date.parse(data.search.createdAt) < SEARCH_LIMIT_MS;
 }
 
@@ -111,7 +133,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   }, [loadingMore]);
 
   useEffect(() => {
-    // Load now, then again every 3 seconds while the search runs and every 15 after, while the tab is visible.
+    // Load now, then again every 1.5 seconds while the search runs and every 15 after, while the tab is visible.
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Only the newest chain of checks schedules the next one, so hiding and showing the tab never doubles them.
     let chain = 0;
@@ -149,7 +171,9 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   const total = data?.total ?? 0;
   const shown = data?.jobs.length ?? 0;
   const running = data ? isSearching(data) : false;
-  const every = running ? "3 seconds" : "15 seconds";
+  const every = running ? "1.5 seconds" : "15 seconds";
+  const status = data?.search.status;
+  const ended = status === "failed" || status === "no_cv_text";
 
   return (
     <div className="flex flex-col gap-6">
@@ -159,7 +183,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
           <span aria-live="polite">
             {data ? (
               <>
-                {!running && data.search.status !== "failed" && "Finished: "}
+                {!running && !ended && "Finished: "}
                 <strong className="font-semibold text-navy">{count(total)}</strong>{" "}
                 {total === 1 ? "match" : "matches"}
                 {running && " so far"}
@@ -191,13 +215,17 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
         </p>
       )}
 
-      {data?.search.status === "failed" && (
+      {status === "failed" && (
         <p role="alert" className="rounded-xl border border-danger bg-white px-4 py-3 font-medium text-danger">
-          This search was saved but the job finder didn’t start. Start a new search to try again.
+          Something went wrong with this search. Start a new search to try again.
         </p>
       )}
 
-      {data && total === 0 && data.search.status !== "failed" &&
+      {status === "no_cv_text" && <NoCvText />}
+
+      {data && <SearchedFor search={data.search} />}
+
+      {data && total === 0 && !ended &&
         (running ? <EmptyState search={data.search} /> : <NoMatches search={data.search} />)}
 
       {data && shown > 0 && <JobList jobs={data.jobs} />}
@@ -252,12 +280,40 @@ function searchedFor(search: Payload["search"]) {
   );
 }
 
+/** What was searched, including the titles n8n added because they fit the CV. */
+function SearchedFor({ search }: { search: Payload["search"] }) {
+  return (
+    <p className="-mt-3 text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">
+      Searched for {searchedFor(search)}.
+      {search.extraRoles.length > 0 && <> Also from your CV: {search.extraRoles.join(", ")}.</>}
+    </p>
+  );
+}
+
+function NoCvText() {
+  return (
+    <div className={`${card} p-8 sm:p-10`} role="alert">
+      <h2 className="text-2xl font-semibold text-navy">We couldn’t read your CV</h2>
+      <p className="mt-3 max-w-xl leading-relaxed text-ink">
+        The file has no text we can read. It may be a scanned picture of the pages. Save your CV as a PDF from Word or
+        Google Docs, so its text can be selected, then search again.
+      </p>
+      <Link
+        href="/#search"
+        className={`mt-6 inline-flex rounded-full bg-lemon px-4 py-2 font-semibold text-navy hover:bg-lemon-dark ${focusRing}`}
+      >
+        Search again with another file
+      </Link>
+    </div>
+  );
+}
+
 function NoMatches({ search }: { search: Payload["search"] }) {
   return (
     <div className={`${card} p-8 sm:p-10`}>
       <h2 className="text-2xl font-semibold text-navy">No strong matches this time</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
-        We checked job boards for {searchedFor(search)}, and none scored 70 or more against your CV. Your newest
+        We checked job boards for {searchedFor(search)}, and none scored {MIN_SCORE} or more against your CV. Your newest
         search runs again every morning at 7:00 Lagos time, and strong matches are emailed to you.
       </p>
       <Link
@@ -276,7 +332,7 @@ function EmptyState({ search }: { search: Payload["search"] }) {
       <h2 className="text-2xl font-semibold text-navy">Searching for matches…</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
         We’re checking job boards for {searchedFor(search)}, then scoring each one against your CV. This usually
-        takes about a minute. New matches show up here automatically.
+        takes about 10 seconds. Matches show up here automatically.
       </p>
       <div className="mt-6 h-2 w-full max-w-sm overflow-hidden rounded-full bg-glacier" aria-hidden>
         <div className="h-full w-1/3 animate-pulse rounded-full bg-navy motion-reduce:animate-none" />
@@ -297,6 +353,7 @@ function JobList({ jobs }: { jobs: Job[] }) {
                 <h3 className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</h3>
                 <p className="mt-1 text-ink [overflow-wrap:anywhere]">{job.company}</p>
                 {job.location && <p className="text-sm text-steel-deep [overflow-wrap:anywhere]">{job.location}</p>}
+                <Source source={job.source} />
               </div>
               <ScoreBadge score={job.score} />
             </div>
@@ -338,7 +395,10 @@ function JobList({ jobs }: { jobs: Job[] }) {
                   <span className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</span>
                   {job.reason && <p className="mt-1 max-w-md text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">{job.reason}</p>}
                 </td>
-                <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.company}</td>
+                <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">
+                  {job.company}
+                  <Source source={job.source} />
+                </td>
                 <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.location ?? "—"}</td>
                 <td className="px-5 py-4"><ScoreBadge score={job.score} /></td>
                 <td className="px-5 py-4"><StatusPill status={job.status} /></td>
@@ -360,6 +420,11 @@ function JobList({ jobs }: { jobs: Job[] }) {
       </div>
     </>
   );
+}
+
+function Source({ source }: { source: string | null }) {
+  if (!source) return null;
+  return <p className="text-sm text-steel-deep">via {SOURCE_NAMES[source] ?? source}</p>;
 }
 
 function LoadingSkeleton() {

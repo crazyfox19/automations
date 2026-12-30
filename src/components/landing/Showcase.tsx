@@ -133,7 +133,7 @@ const PANELS = [
   {
     tab: "Digest",
     name: "Morning digest",
-    body: "Every day at 7:00, the roles that scored 70 or more, best match first, each with the reason for its score.",
+    body: "Every day at 7:00, the roles that scored 50 or more, best match first, each with the reason for its score.",
     Panel: DigestPanel,
   },
   {

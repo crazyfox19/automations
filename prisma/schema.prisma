@@ -24,8 +24,10 @@ model Search {
   email       String
   // R2 object key. Presigned links expire, so the key is stored, not the link.
   cvKey       String   @map("cv_key")
-  // Free job titles, mostly tech roles.
+  // Job titles from the drop-down (src/lib/job-titles.json). Older searches have free text.
   roles       String[]
+  // Up to 3 more titles from the list that fit the CV, picked when the CV was read. Searched after the person's own.
+  extraRoles  String[] @default([]) @map("extra_roles")
   // Labels of the chosen places ("Delaware, United States"). Empty means anywhere in the world.
   locations   String[] @default([])
   // The same places in full (kind, name, region, country, countryCode…), picked from the suggestions.
@@ -34,7 +36,8 @@ model Search {
   // The 07:00 run skips a person whose newest search has this off ("Stop daily emails" link in the match email).
   dailyEmails Boolean  @default(true) @map("daily_emails")
   // pending: row saved; sent: n8n accepted the webhook; failed: the webhook call failed;
-  // done: n8n finished scoring (set by its "Mark Search Done" node, again after each 07:00 run).
+  // done: n8n finished scoring (set by its "Mark Search Done" node, again after each 07:00 run);
+  // no_cv_text: the CV had no readable text (a scanned image, for example).
   status      String   @default("pending")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -86,4 +89,55 @@ model Application {
 
   @@index([jobId])
   @@map("applications")
+}
+
+// What was read from a CV: written by the n8n "Read CV" workflow right after the upload, while the person
+// still fills in the form, and reused by every run of that search.
+model CvProfile {
+  cvKey     String   @id @map("cv_key")
+  // reading, ready, or failed (no readable text)
+  status    String   @default("reading")
+  cvText    String?  @map("cv_text")
+  // entry, mid, senior or lead
+  level     String?
+  years     Int?
+  // Where the person lives (ISO 3166-1 alpha-2), when the CV says
+  country   String?
+  // Up to 3 titles from src/lib/job-titles.json that fit the CV
+  roles     String[] @default([])
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("cv_profiles")
+}
+
+// Job ads collected from the boards every 3 hours by the n8n "Job Pool" workflow, so a search reads them here
+// instead of asking each board while the person waits.
+model PoolJob {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source        String
+  url           String    @unique
+  title         String
+  // The title's words, normalized like src/lib/job-titles.ts titleWords(), with a space at each end
+  titleWords    String    @map("title_words")
+  company       String
+  location      String?
+  description   String?
+  applyEmail    String?   @map("apply_email")
+  companyDomain String?   @map("company_domain")
+  isRemote      Boolean   @default(false) @map("is_remote")
+  // intern, entry, mid, senior, lead, or any when the ad doesn't say
+  level         String    @default("any")
+  // Countries (ISO codes) a remote job is limited to. Empty: open to anyone, or the ad doesn't say.
+  onlyCountries String[]  @default([]) @map("only_countries")
+  // Where an on-site or hybrid job is (ISO code), when known
+  country       String?
+  // JSearch only: the title and country it was found for, like "Data Analyst|ng"
+  query         String?
+  postedAt      DateTime? @map("posted_at") @db.Timestamptz(6)
+  firstSeenAt   DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  @@index([postedAt(sort: Desc)])
+  @@map("job_pool")
 }

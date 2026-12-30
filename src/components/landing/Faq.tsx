@@ -3,11 +3,11 @@ import { Reveal } from "@/components/Reveal";
 const QUESTIONS = [
   {
     q: "Which job boards does it search?",
-    a: "Remotive, RemoteOK, Arbeitnow, We Work Remotely, Jobberman and JSearch. JSearch brings in roles listed on LinkedIn, Indeed and company career pages, so nothing is scraped directly.",
+    a: "Himalayas, We Work Remotely, RemoteOK, Arbeitnow, Remotive, Jobicy, Working Nomads and JSearch. JSearch brings in roles listed on LinkedIn, Indeed and company career pages, so nothing is scraped directly.",
   },
   {
     q: "How is a job scored?",
-    a: "An AI model reads your CV and each listing, then scores the fit out of 100 on skills, seniority and field. 85 or more is a strong fit and 70 to 84 a reasonable one. Every score comes with a one-line reason.",
+    a: "An AI model reads your CV and each listing, then scores the fit out of 100 on skills, seniority and field. 85 or more is a strong fit, 70 to 84 a reasonable one and 50 to 69 a partial one; lower scores are not shown. Jobs two or more levels from your CV, such as senior roles for a graduate, are left out before scoring. Every score comes with a one-line reason.",
   },
   {
     q: "Will it apply to jobs without asking me?",
@@ -15,15 +15,15 @@ const QUESTIONS = [
   },
   {
     q: "Where is my CV kept, and who can see it?",
-    a: "In a private storage bucket. The search reads it through a link that stops working after 7 days, and it is only attached to an application you have approved.",
+    a: "In a private storage bucket that only the job search can read. It is only attached to an application you have approved.",
   },
   {
     q: "How often does it search?",
-    a: "Once as soon as you press Search, then every morning at 7:00 Lagos time. Each run looks at roles posted in the last 30 days and checks that every link still works. To stop the morning runs, use the link at the bottom of any match email.",
+    a: "Once as soon as you press Search, then every morning at 7:00 Lagos time. Each run looks at roles posted in the last 30 days. To stop the morning runs, use the link at the bottom of any match email.",
   },
   {
     q: "Which roles and countries does it cover?",
-    a: "Any job title you type, though it is tuned for tech: engineering, data, product, design, DevOps, QA and security. Add countries or cities, or leave it at anywhere in the world.",
+    a: "Choose up to 8 of 101 job titles, from software and data to AI training, support, marketing and writing. Leave the place at anywhere in the world to see remote roles open to you and on-site roles in the country on your CV, or add the countries and cities you want.",
   },
   {
     q: "Can I change my roles or send a new CV?",

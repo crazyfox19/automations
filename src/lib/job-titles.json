@@ -1,0 +1,1357 @@
+{
+  "about": "Job titles offered in the search form's drop-down. terms: a job ad's title matches when every word of one term is in it (any order; front-end/frontend, Node.js/nodejs and plurals are treated alike). exclude: the title doesn't match when every word of one of these is in it. q: what Himalayas is searched for (default: the label). The n8n workflows carry a copy of this file: after editing it, run the workflow update script again.",
+  "groups": [
+    {
+      "name": "Software & engineering",
+      "titles": [
+        {
+          "label": "Software Engineer",
+          "terms": [
+            "software engineer",
+            "software developer",
+            "software development engineer",
+            "sde",
+            "programmer",
+            "application developer",
+            "applications developer"
+          ],
+          "exclude": [
+            "manager software engineering",
+            "director",
+            "head of",
+            "cnc",
+            "cmm",
+            "plc"
+          ]
+        },
+        {
+          "label": "Frontend Developer",
+          "terms": [
+            "frontend",
+            "react developer",
+            "react engineer",
+            "vue developer",
+            "angular developer",
+            "ui developer",
+            "ui engineer",
+            "javascript engineer"
+          ]
+        },
+        {
+          "label": "Backend Developer",
+          "terms": [
+            "backend",
+            "api developer",
+            "api engineer",
+            "server engineer"
+          ]
+        },
+        {
+          "label": "Full Stack Developer",
+          "terms": [
+            "fullstack"
+          ]
+        },
+        {
+          "label": "Python Developer",
+          "terms": [
+            "python developer",
+            "python engineer",
+            "django developer",
+            "python programmer"
+          ]
+        },
+        {
+          "label": "Java Developer",
+          "terms": [
+            "java developer",
+            "java engineer",
+            "spring developer",
+            "kotlin developer"
+          ],
+          "exclude": [
+            "javascript"
+          ]
+        },
+        {
+          "label": "JavaScript / Node.js Developer",
+          "q": "javascript developer",
+          "terms": [
+            "javascript developer",
+            "nodejs developer",
+            "nodejs engineer",
+            "node developer",
+            "node engineer",
+            "typescript developer",
+            "typescript engineer"
+          ]
+        },
+        {
+          "label": "PHP / Laravel Developer",
+          "q": "php developer",
+          "terms": [
+            "php developer",
+            "php engineer",
+            "laravel developer",
+            "symfony developer"
+          ]
+        },
+        {
+          "label": ".NET / C# Developer",
+          "q": ".net developer",
+          "terms": [
+            "dotnet developer",
+            "dotnet engineer",
+            "csharp developer",
+            "csharp engineer",
+            "asp dotnet"
+          ]
+        },
+        {
+          "label": "Ruby on Rails Developer",
+          "q": "ruby on rails developer",
+          "terms": [
+            "ruby developer",
+            "ruby engineer",
+            "rails developer",
+            "rails engineer",
+            "ruby on rails"
+          ]
+        },
+        {
+          "label": "Go Developer",
+          "q": "golang developer",
+          "terms": [
+            "golang",
+            "go developer",
+            "go engineer"
+          ]
+        },
+        {
+          "label": "Mobile App Developer",
+          "q": "mobile developer",
+          "terms": [
+            "mobile developer",
+            "mobile engineer",
+            "mobile app developer",
+            "app developer"
+          ]
+        },
+        {
+          "label": "iOS Developer",
+          "terms": [
+            "ios developer",
+            "ios engineer",
+            "swift developer",
+            "swift engineer"
+          ]
+        },
+        {
+          "label": "Android Developer",
+          "terms": [
+            "android developer",
+            "android engineer",
+            "kotlin android"
+          ]
+        },
+        {
+          "label": "Flutter / React Native Developer",
+          "q": "flutter developer",
+          "terms": [
+            "flutter developer",
+            "flutter engineer",
+            "react native",
+            "dart developer"
+          ]
+        },
+        {
+          "label": "Web Developer",
+          "terms": [
+            "web developer",
+            "web engineer",
+            "website developer",
+            "web programmer"
+          ]
+        },
+        {
+          "label": "WordPress Developer",
+          "terms": [
+            "wordpress developer",
+            "wordpress engineer",
+            "wordpress specialist",
+            "woocommerce developer"
+          ]
+        },
+        {
+          "label": "Shopify Developer",
+          "terms": [
+            "shopify developer",
+            "shopify engineer",
+            "shopify expert",
+            "liquid developer"
+          ]
+        },
+        {
+          "label": "Game Developer",
+          "terms": [
+            "game developer",
+            "game programmer",
+            "game engineer",
+            "gameplay engineer",
+            "gameplay programmer",
+            "unity developer",
+            "unreal developer",
+            "unity engineer"
+          ]
+        },
+        {
+          "label": "Embedded / Firmware Engineer",
+          "q": "embedded software engineer",
+          "terms": [
+            "embedded engineer",
+            "embedded software",
+            "embedded developer",
+            "firmware engineer",
+            "firmware developer"
+          ]
+        },
+        {
+          "label": "Blockchain / Web3 Developer",
+          "q": "blockchain developer",
+          "terms": [
+            "blockchain developer",
+            "blockchain engineer",
+            "smart contract",
+            "solidity",
+            "web3 developer",
+            "web3 engineer"
+          ]
+        },
+        {
+          "label": "Salesforce Developer",
+          "terms": [
+            "salesforce developer",
+            "salesforce engineer",
+            "salesforce administrator",
+            "salesforce admin",
+            "salesforce consultant"
+          ]
+        },
+        {
+          "label": "Solutions Architect",
+          "terms": [
+            "solutions architect",
+            "solution architect",
+            "software architect",
+            "technical architect",
+            "enterprise architect"
+          ]
+        },
+        {
+          "label": "Engineering Manager",
+          "terms": [
+            "engineering manager",
+            "manager software engineering",
+            "head of engineering",
+            "director of engineering",
+            "vp engineering",
+            "vp of engineering"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Data & AI",
+      "titles": [
+        {
+          "label": "Data Analyst",
+          "terms": [
+            "data analyst",
+            "analytics analyst",
+            "reporting analyst",
+            "insights analyst",
+            "bi analyst",
+            "business intelligence analyst",
+            "analytics specialist",
+            "data analytics"
+          ]
+        },
+        {
+          "label": "BI Developer",
+          "q": "business intelligence developer",
+          "terms": [
+            "bi developer",
+            "bi engineer",
+            "business intelligence developer",
+            "business intelligence engineer",
+            "power bi",
+            "tableau developer",
+            "looker developer"
+          ]
+        },
+        {
+          "label": "Data Scientist",
+          "terms": [
+            "data scientist",
+            "data science manager",
+            "data science lead",
+            "head of data science",
+            "manager data science"
+          ]
+        },
+        {
+          "label": "Data Engineer",
+          "terms": [
+            "data engineer",
+            "analytics engineer",
+            "etl developer",
+            "etl engineer",
+            "big data engineer",
+            "data platform engineer",
+            "data pipeline"
+          ]
+        },
+        {
+          "label": "Machine Learning Engineer",
+          "terms": [
+            "machine learning engineer",
+            "machine learning",
+            "ml engineer",
+            "mlops",
+            "ai engineer",
+            "deep learning",
+            "computer vision engineer",
+            "nlp engineer",
+            "llm engineer"
+          ],
+          "exclude": [
+            "trainer",
+            "tutor",
+            "annotator",
+            "rater"
+          ]
+        },
+        {
+          "label": "AI / ML Researcher",
+          "q": "machine learning researcher",
+          "terms": [
+            "research scientist",
+            "ai researcher",
+            "ml researcher",
+            "machine learning researcher",
+            "research engineer ai",
+            "applied scientist"
+          ]
+        },
+        {
+          "label": "Prompt Engineer",
+          "terms": [
+            "prompt engineer",
+            "prompt engineering",
+            "prompt writer",
+            "prompt specialist"
+          ]
+        },
+        {
+          "label": "Database Administrator",
+          "terms": [
+            "database administrator",
+            "dba",
+            "database engineer",
+            "database developer",
+            "sql developer",
+            "postgresql",
+            "sql server"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AI training & evaluation",
+      "titles": [
+        {
+          "label": "AI Trainer",
+          "terms": [
+            "ai trainer",
+            "ai tutor",
+            "ai training",
+            "rlhf",
+            "model trainer",
+            "llm trainer",
+            "ai writing",
+            "ai content trainer"
+          ]
+        },
+        {
+          "label": "AI Evaluator / Rater",
+          "q": "ai evaluator",
+          "terms": [
+            "evaluator",
+            "rater",
+            "ai reviewer",
+            "search quality",
+            "response evaluator",
+            "ai quality",
+            "model evaluation",
+            "llm evaluation",
+            "ai evaluation"
+          ]
+        },
+        {
+          "label": "Data Annotator / Labeler",
+          "q": "data annotator",
+          "terms": [
+            "annotator",
+            "annotation",
+            "data labeler",
+            "data labeling",
+            "data labelling",
+            "labeler",
+            "labelling specialist",
+            "data tagger"
+          ]
+        },
+        {
+          "label": "Content Moderator",
+          "terms": [
+            "content moderator",
+            "content moderation",
+            "moderator",
+            "content reviewer",
+            "trust and safety",
+            "policy reviewer",
+            "safety analyst"
+          ]
+        },
+        {
+          "label": "Linguist / Language Specialist",
+          "q": "language specialist",
+          "terms": [
+            "linguist",
+            "language specialist",
+            "language expert",
+            "language data",
+            "language annotator",
+            "language reviewer",
+            "native speaker"
+          ]
+        },
+        {
+          "label": "Transcriptionist",
+          "terms": [
+            "transcriptionist",
+            "transcriber",
+            "transcription",
+            "captioner",
+            "captioning",
+            "subtitler"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Product & design",
+      "titles": [
+        {
+          "label": "Product Manager",
+          "terms": [
+            "product manager",
+            "product owner",
+            "head of product",
+            "director of product",
+            "vp product",
+            "product lead"
+          ],
+          "exclude": [
+            "marketing",
+            "sales"
+          ]
+        },
+        {
+          "label": "Product Designer",
+          "terms": [
+            "product designer",
+            "product design"
+          ],
+          "exclude": [
+            "product design engineer"
+          ]
+        },
+        {
+          "label": "UI/UX Designer",
+          "q": "ux designer",
+          "terms": [
+            "ux designer",
+            "ui designer",
+            "ux ui",
+            "ui ux",
+            "user experience designer",
+            "user interface designer",
+            "interaction designer",
+            "ux lead"
+          ]
+        },
+        {
+          "label": "UX Researcher",
+          "terms": [
+            "ux researcher",
+            "user researcher",
+            "ux research",
+            "user research",
+            "design researcher"
+          ]
+        },
+        {
+          "label": "Graphic Designer",
+          "terms": [
+            "graphic designer",
+            "graphic design",
+            "visual designer",
+            "brand designer",
+            "communication designer",
+            "marketing designer",
+            "presentation designer",
+            "creative designer"
+          ]
+        },
+        {
+          "label": "Web Designer",
+          "terms": [
+            "web designer",
+            "website designer",
+            "webflow designer",
+            "web design"
+          ]
+        },
+        {
+          "label": "Video Editor",
+          "terms": [
+            "video editor",
+            "video editing",
+            "video producer",
+            "videographer",
+            "youtube editor",
+            "post production"
+          ]
+        },
+        {
+          "label": "Motion Designer / Animator",
+          "q": "motion designer",
+          "terms": [
+            "motion designer",
+            "motion graphics",
+            "animator",
+            "animation",
+            "2d artist",
+            "3d artist",
+            "3d designer",
+            "3d modeler"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DevOps, cloud & security",
+      "titles": [
+        {
+          "label": "DevOps Engineer",
+          "terms": [
+            "devop",
+            "platform engineer",
+            "infrastructure engineer",
+            "build engineer",
+            "release engineer"
+          ]
+        },
+        {
+          "label": "Site Reliability Engineer",
+          "terms": [
+            "site reliability",
+            "sre",
+            "reliability engineer",
+            "production engineer"
+          ]
+        },
+        {
+          "label": "Cloud Engineer",
+          "terms": [
+            "cloud engineer",
+            "aws engineer",
+            "azure engineer",
+            "gcp engineer",
+            "cloud developer",
+            "cloud administrator",
+            "cloud consultant",
+            "cloud architect",
+            "cloud operations"
+          ]
+        },
+        {
+          "label": "Security Engineer",
+          "terms": [
+            "security engineer",
+            "appsec",
+            "application security",
+            "cloud security",
+            "security architect",
+            "devsecops",
+            "product security",
+            "detection engineer"
+          ]
+        },
+        {
+          "label": "Cybersecurity Analyst",
+          "terms": [
+            "security analyst",
+            "cybersecurity analyst",
+            "cyber security analyst",
+            "soc analyst",
+            "information security",
+            "threat analyst",
+            "incident response",
+            "grc analyst",
+            "vulnerability analyst",
+            "cybersecurity specialist"
+          ]
+        },
+        {
+          "label": "Penetration Tester",
+          "terms": [
+            "penetration tester",
+            "penetration testing",
+            "pentester",
+            "pen tester",
+            "ethical hacker",
+            "red team",
+            "offensive security"
+          ]
+        },
+        {
+          "label": "Network Engineer",
+          "terms": [
+            "network engineer",
+            "network administrator",
+            "network architect",
+            "network operations",
+            "noc engineer",
+            "noc technician",
+            "network specialist"
+          ]
+        },
+        {
+          "label": "Systems Administrator",
+          "terms": [
+            "systems administrator",
+            "system administrator",
+            "sysadmin",
+            "linux administrator",
+            "windows administrator",
+            "it administrator",
+            "microsoft 365 administrator",
+            "m365 administrator"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "QA & testing",
+      "titles": [
+        {
+          "label": "QA Engineer / Tester",
+          "q": "qa engineer",
+          "terms": [
+            "qa engineer",
+            "qa analyst",
+            "qa tester",
+            "qa specialist",
+            "quality assurance",
+            "test engineer",
+            "software tester",
+            "test analyst",
+            "tester",
+            "sdet",
+            "manual qa"
+          ],
+          "exclude": [
+            "penetration",
+            "pen tester",
+            "electronic",
+            "hardware",
+            "mechanical",
+            "composite"
+          ]
+        },
+        {
+          "label": "Test Automation Engineer",
+          "terms": [
+            "test automation",
+            "qa automation",
+            "automation tester",
+            "automation qa",
+            "sdet",
+            "automation test"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IT & tech support",
+      "titles": [
+        {
+          "label": "IT Support Specialist",
+          "terms": [
+            "it support",
+            "helpdesk",
+            "help desk",
+            "desktop support",
+            "service desk",
+            "it technician",
+            "it specialist",
+            "support technician",
+            "it analyst",
+            "it helpdesk"
+          ]
+        },
+        {
+          "label": "Technical Support Engineer",
+          "terms": [
+            "technical support",
+            "support engineer",
+            "application support",
+            "product support",
+            "tier 2 support",
+            "l2 support",
+            "customer support engineer"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Customer support & success",
+      "titles": [
+        {
+          "label": "Customer Support Representative",
+          "q": "customer support",
+          "terms": [
+            "customer support",
+            "customer service",
+            "customer care",
+            "support agent",
+            "support representative",
+            "support specialist",
+            "customer experience",
+            "cx specialist",
+            "cx agent",
+            "customer happiness",
+            "client support",
+            "chat support",
+            "call center",
+            "contact center",
+            "customer advocate"
+          ],
+          "exclude": [
+            "engineer"
+          ]
+        },
+        {
+          "label": "Customer Success Manager",
+          "terms": [
+            "customer success",
+            "client success",
+            "customer onboarding",
+            "onboarding specialist",
+            "implementation specialist",
+            "implementation consultant",
+            "implementation manager",
+            "technical account manager"
+          ]
+        },
+        {
+          "label": "Account Manager",
+          "terms": [
+            "account manager",
+            "key account",
+            "client manager",
+            "relationship manager",
+            "partner manager",
+            "account coordinator"
+          ],
+          "exclude": [
+            "technical account manager"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sales",
+      "titles": [
+        {
+          "label": "Sales Development Representative",
+          "q": "sales development representative",
+          "terms": [
+            "sales development",
+            "sdr",
+            "business development representative",
+            "bdr",
+            "lead generation",
+            "appointment setter",
+            "inside sales",
+            "outbound sales",
+            "cold caller"
+          ]
+        },
+        {
+          "label": "Account Executive / Sales Rep",
+          "q": "account executive",
+          "terms": [
+            "account executive",
+            "sales executive",
+            "sales representative",
+            "sales rep",
+            "sales specialist",
+            "sales consultant",
+            "sales associate",
+            "sales agent",
+            "sales manager",
+            "closer"
+          ]
+        },
+        {
+          "label": "Business Development Manager",
+          "terms": [
+            "business development",
+            "partnerships manager",
+            "partnership manager",
+            "partnerships lead",
+            "bizdev",
+            "channel manager",
+            "alliances manager"
+          ],
+          "exclude": [
+            "business development representative"
+          ]
+        },
+        {
+          "label": "Sales / Solutions Engineer",
+          "q": "solutions engineer",
+          "terms": [
+            "sales engineer",
+            "solutions engineer",
+            "solution engineer",
+            "presales",
+            "solutions consultant",
+            "solution consultant"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Marketing",
+      "titles": [
+        {
+          "label": "Digital Marketing Specialist",
+          "q": "digital marketing",
+          "terms": [
+            "digital marketing",
+            "marketing specialist",
+            "marketing manager",
+            "marketing coordinator",
+            "marketing associate",
+            "marketing executive",
+            "online marketing",
+            "growth marketing",
+            "growth marketer",
+            "marketing generalist",
+            "performance marketing"
+          ],
+          "exclude": [
+            "product marketing",
+            "email marketing",
+            "content marketing"
+          ]
+        },
+        {
+          "label": "SEO Specialist",
+          "terms": [
+            "seo",
+            "search engine optimization",
+            "search engine optimisation"
+          ]
+        },
+        {
+          "label": "Social Media Manager",
+          "terms": [
+            "social media",
+            "community manager",
+            "community specialist",
+            "community lead",
+            "tiktok",
+            "influencer marketing"
+          ]
+        },
+        {
+          "label": "Content Marketing Manager",
+          "terms": [
+            "content marketing",
+            "content strategist",
+            "content manager",
+            "content marketer",
+            "content lead",
+            "content strategy"
+          ]
+        },
+        {
+          "label": "Paid Ads / PPC Specialist",
+          "q": "ppc specialist",
+          "terms": [
+            "ppc",
+            "paid media",
+            "paid search",
+            "paid social",
+            "media buyer",
+            "google ads",
+            "facebook ads",
+            "meta ads",
+            "sem specialist",
+            "paid acquisition"
+          ]
+        },
+        {
+          "label": "Email Marketing Specialist",
+          "terms": [
+            "email marketing",
+            "crm marketing",
+            "lifecycle marketing",
+            "marketing automation",
+            "retention marketing",
+            "klaviyo",
+            "email specialist",
+            "crm specialist"
+          ]
+        },
+        {
+          "label": "Product Marketing Manager",
+          "terms": [
+            "product marketing",
+            "pmm"
+          ]
+        },
+        {
+          "label": "PR & Communications",
+          "q": "communications manager",
+          "terms": [
+            "public relation",
+            "pr manager",
+            "pr specialist",
+            "communications manager",
+            "communications specialist",
+            "communications lead",
+            "media relations",
+            "communications officer"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Writing, editing & translation",
+      "titles": [
+        {
+          "label": "Content Writer",
+          "terms": [
+            "content writer",
+            "writer",
+            "blog writer",
+            "article writer",
+            "content creator",
+            "seo writer",
+            "freelance writer",
+            "staff writer",
+            "ghostwriter"
+          ],
+          "exclude": [
+            "technical writer",
+            "grant writer",
+            "medical writer",
+            "ai writing"
+          ]
+        },
+        {
+          "label": "Copywriter",
+          "terms": [
+            "copywriter",
+            "copy writer",
+            "ux writer",
+            "conversion copywriter",
+            "creative copywriter"
+          ]
+        },
+        {
+          "label": "Technical Writer",
+          "terms": [
+            "technical writer",
+            "documentation writer",
+            "documentation specialist",
+            "technical author",
+            "api writer",
+            "docs writer",
+            "technical content"
+          ]
+        },
+        {
+          "label": "Editor / Proofreader",
+          "q": "editor",
+          "terms": [
+            "editor",
+            "proofreader",
+            "proofreading",
+            "copyeditor",
+            "copy editor",
+            "content editor",
+            "managing editor"
+          ],
+          "exclude": [
+            "video",
+            "film",
+            "photo",
+            "youtube"
+          ]
+        },
+        {
+          "label": "Translator",
+          "terms": [
+            "translator",
+            "translation",
+            "localization",
+            "localisation",
+            "interpreter"
+          ],
+          "exclude": [
+            "transcription"
+          ]
+        },
+        {
+          "label": "Grant / Proposal Writer",
+          "q": "grant writer",
+          "terms": [
+            "grant writer",
+            "grant",
+            "proposal writer",
+            "bid writer",
+            "proposal manager"
+          ]
+        },
+        {
+          "label": "Medical Writer",
+          "terms": [
+            "medical writer",
+            "medical writing",
+            "scientific writer",
+            "regulatory writer",
+            "medical communication"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Project & operations",
+      "titles": [
+        {
+          "label": "Project Manager",
+          "terms": [
+            "project manager",
+            "program manager",
+            "programme manager",
+            "project coordinator",
+            "delivery manager",
+            "project lead",
+            "pmo"
+          ]
+        },
+        {
+          "label": "Scrum Master / Agile Coach",
+          "q": "scrum master",
+          "terms": [
+            "scrum master",
+            "agile coach",
+            "agile delivery"
+          ]
+        },
+        {
+          "label": "Business Analyst",
+          "terms": [
+            "business analyst",
+            "business systems analyst",
+            "systems analyst",
+            "functional analyst",
+            "requirements analyst",
+            "process analyst"
+          ]
+        },
+        {
+          "label": "Operations Manager",
+          "terms": [
+            "operations manager",
+            "operations specialist",
+            "operations coordinator",
+            "operations associate",
+            "operations analyst",
+            "business operations",
+            "ops manager",
+            "revenue operations",
+            "revop",
+            "sales operations"
+          ]
+        },
+        {
+          "label": "Logistics & Supply Chain",
+          "q": "supply chain",
+          "terms": [
+            "supply chain",
+            "logistics",
+            "procurement specialist",
+            "procurement manager",
+            "procurement officer",
+            "procurement analyst",
+            "procurement coordinator",
+            "purchasing",
+            "dispatcher",
+            "inventory",
+            "freight"
+          ],
+          "exclude": [
+            "software engineer",
+            "developer"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HR & recruiting",
+      "titles": [
+        {
+          "label": "Recruiter",
+          "terms": [
+            "recruiter",
+            "talent acquisition",
+            "sourcer",
+            "recruiting",
+            "recruitment",
+            "headhunter",
+            "talent partner"
+          ]
+        },
+        {
+          "label": "HR Generalist / Manager",
+          "q": "hr generalist",
+          "terms": [
+            "hr generalist",
+            "hr manager",
+            "hr specialist",
+            "hr business partner",
+            "hrbp",
+            "human resource",
+            "people operations",
+            "people partner",
+            "hr coordinator",
+            "hr assistant",
+            "people ops",
+            "hr officer"
+          ]
+        },
+        {
+          "label": "Payroll Specialist",
+          "terms": [
+            "payroll"
+          ],
+          "exclude": [
+            "engineer",
+            "engineering",
+            "developer"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Finance & accounting",
+      "titles": [
+        {
+          "label": "Accountant",
+          "terms": [
+            "accountant",
+            "accounting specialist",
+            "accounting manager",
+            "accounting associate",
+            "accounting analyst",
+            "cpa",
+            "auditor",
+            "internal audit",
+            "tax specialist",
+            "tax manager"
+          ]
+        },
+        {
+          "label": "Bookkeeper",
+          "terms": [
+            "bookkeeper",
+            "bookkeeping",
+            "accounts payable",
+            "accounts receivable",
+            "billing specialist",
+            "ap specialist",
+            "ar specialist"
+          ]
+        },
+        {
+          "label": "Financial Analyst",
+          "terms": [
+            "financial analyst",
+            "finance analyst",
+            "fpa",
+            "finance manager",
+            "investment analyst",
+            "financial planning",
+            "finance associate",
+            "financial controller",
+            "controller"
+          ]
+        },
+        {
+          "label": "Compliance / Risk Analyst",
+          "q": "compliance analyst",
+          "terms": [
+            "compliance analyst",
+            "compliance specialist",
+            "compliance officer",
+            "compliance manager",
+            "kyc",
+            "aml",
+            "risk analyst",
+            "fraud analyst",
+            "risk specialist"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin & assistance",
+      "titles": [
+        {
+          "label": "Virtual Assistant",
+          "terms": [
+            "virtual assistant",
+            "administrative assistant",
+            "admin assistant",
+            "office assistant",
+            "remote assistant",
+            "administrative coordinator",
+            "admin coordinator",
+            "operations assistant"
+          ]
+        },
+        {
+          "label": "Executive Assistant",
+          "terms": [
+            "executive assistant",
+            "personal assistant",
+            "chief of staff"
+          ]
+        },
+        {
+          "label": "Data Entry Specialist",
+          "q": "data entry",
+          "terms": [
+            "data entry",
+            "typist",
+            "data processor",
+            "data clerk",
+            "data entry clerk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Teaching & learning",
+      "titles": [
+        {
+          "label": "Online Tutor / Teacher",
+          "q": "online tutor",
+          "terms": [
+            "tutor",
+            "tutoring",
+            "teacher",
+            "esl",
+            "online instructor",
+            "english instructor",
+            "teaching assistant"
+          ],
+          "exclude": [
+            "ai tutor"
+          ]
+        },
+        {
+          "label": "Instructional Designer",
+          "terms": [
+            "instructional designer",
+            "curriculum developer",
+            "curriculum designer",
+            "learning designer",
+            "elearning",
+            "learning experience designer",
+            "course designer",
+            "learning and development",
+            "instructional design"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Health & legal",
+      "titles": [
+        {
+          "label": "Medical Coder / Biller",
+          "q": "medical coder",
+          "terms": [
+            "medical coder",
+            "medical coding",
+            "medical billing",
+            "medical biller",
+            "coding specialist",
+            "revenue cycle"
+          ]
+        },
+        {
+          "label": "Medical Scribe",
+          "terms": [
+            "medical scribe",
+            "scribe"
+          ]
+        },
+        {
+          "label": "Paralegal / Legal Assistant",
+          "q": "paralegal",
+          "terms": [
+            "paralegal",
+            "legal assistant",
+            "legal secretary",
+            "contract specialist",
+            "legal operations",
+            "legal analyst"
+          ]
+        },
+        {
+          "label": "Lawyer / Legal Counsel",
+          "q": "legal counsel",
+          "terms": [
+            "legal counsel",
+            "counsel",
+            "lawyer",
+            "attorney",
+            "solicitor",
+            "legal advisor",
+            "general counsel"
+          ]
+        }
+      ]
+    }
+  ]
+}

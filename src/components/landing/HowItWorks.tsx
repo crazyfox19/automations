@@ -2,13 +2,13 @@ import { CheckIcon } from "@/components/CheckIcon";
 import { Reveal } from "@/components/Reveal";
 
 const STEPS = [
-  { clause: "First, six job boards are searched.", status: "New", field: "surface surface-plain bg-glacier-2" },
-  { clause: "Then every link is checked.", status: "Checked", field: "surface surface-plain bg-glacier-3" },
+  { clause: "First, eight job boards are searched.", status: "New", field: "surface surface-plain bg-glacier-2" },
+  { clause: "Then it\u2019s matched to your level.", status: "Checked", field: "surface surface-plain bg-glacier-3" },
   { clause: "Then it\u2019s scored against your CV.", status: "Scored", field: "surface surface-plain bg-glacier-4" },
   { clause: "Last, a draft waits for your yes.", status: "Drafted", field: "surface surface-navy text-white" },
 ] as const;
 
-const CHECKS = ["Link is live", "Matches where you want to work", "Company site: lumenfinance.com", "Not a duplicate"];
+const CHECKS = ["Fits your level: senior", "Matches where you want to work", "Company site: lumenfinance.com", "Not a duplicate"];
 
 /** The same sample job at each stage of the workflow. Its data-ui root marks it as an interface fragment. */
 function JobCard({ step }: { step: number }) {

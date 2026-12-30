@@ -35,7 +35,7 @@ export default function ResultsPage({ params }: PageProps<"/results/[searchId]">
         <div className="mx-auto max-w-6xl px-5 pt-6 pb-12 sm:px-8 sm:pb-16">
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Your matches</h1>
           <p className="mt-3 max-w-xl text-lg text-glacier">
-            Jobs appear here as the search finds them. Highest scores first.
+            Jobs that fit your CV, highest score first. Each one links to the full listing.
           </p>
         </div>
       </header>

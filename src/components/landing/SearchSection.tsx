@@ -2,7 +2,7 @@ import { Reveal } from "@/components/Reveal";
 import { SearchForm } from "@/components/SearchForm";
 
 const NEXT = [
-  { when: "In about a minute", what: "your results page fills with scored roles." },
+  { when: "In about 10 seconds", what: "your results page fills with scored roles." },
   { when: "Every morning at 7:00", what: "new matches land in your inbox." },
   { when: "Whenever a role has an email", what: "a draft application waits for your approval." },
 ];

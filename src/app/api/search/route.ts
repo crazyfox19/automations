@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { CV_CHECK_ERRORS, checkUploadedCv } from "@/lib/cv-file";
 import { resolvePlaces } from "@/lib/places";
-import { deleteObject, headObject, presignDownload, readFirstBytes } from "@/lib/r2";
-import { CV_TYPES, MAX_CV_BYTES, searchSchema, sniffCvType } from "@/lib/validation";
+import { presignDownload } from "@/lib/r2";
+import { searchSchema } from "@/lib/validation";
 
 // Step 2 of 2: check the uploaded CV, save the search, hand off to n8n.
 export async function POST(request: Request) {
@@ -28,18 +29,9 @@ export async function POST(request: Request) {
   }
 
   // The object must exist, be within the size limit, and really be a PDF or DOCX.
-  const head = await headObject(input.cvKey);
-  if (!head) {
-    return NextResponse.json({ error: "We could not find your CV. Upload it again." }, { status: 400 });
-  }
-  const sniffed = sniffCvType(await readFirstBytes(input.cvKey));
-  const expectedExt = input.cvKey.split(".").pop();
-  if (head.size > MAX_CV_BYTES || !sniffed || CV_TYPES[sniffed] !== expectedExt) {
-    await deleteObject(input.cvKey).catch(() => {});
-    return NextResponse.json(
-      { error: "That file is not a valid PDF or DOCX of 5 MB or less." },
-      { status: 400 },
-    );
+  const check = await checkUploadedCv(input.cvKey);
+  if (check !== "ok") {
+    return NextResponse.json({ error: CV_CHECK_ERRORS[check] }, { status: 400 });
   }
 
   const search = await db().search.create({
