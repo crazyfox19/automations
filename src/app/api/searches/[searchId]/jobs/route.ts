@@ -33,8 +33,9 @@ export async function GET(
       _count: { select: { jobs: { where: shown } } },
       jobs: {
         where: shown,
+        // The titles the person chose first, then the ones n8n added from the CV, highest score first in each.
         // id breaks ties, so rows with the same score keep their places between refreshes.
-        orderBy: [{ score: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
+        orderBy: [{ fromCv: "asc" }, { score: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
         take: limit,
         select: {
           id: true,
@@ -46,6 +47,7 @@ export async function GET(
           url: true,
           source: true,
           status: true,
+          fromCv: true,
           applyEmail: true,
           // The application email n8n wrote, for jobs that take applications by email.
           applications: {

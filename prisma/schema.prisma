@@ -60,6 +60,9 @@ model Job {
   url        String
   source     String?
   applyEmail String?   @map("apply_email")
+  // True when the job was found for a title n8n added from the CV (extraRoles), not one the person chose.
+  // The results page and the match email list the person's own titles first.
+  fromCv     Boolean   @default(false) @map("from_cv")
   postedAt   DateTime? @map("posted_at") @db.Timestamptz(6)
   status     String    @default("new")
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)

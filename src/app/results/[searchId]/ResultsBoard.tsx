@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import { JOBS_MAX, JOBS_PAGE, MIN_SCORE } from "@/lib/validation";
 
@@ -37,6 +37,8 @@ type Job = {
   url: string;
   source: string | null;
   status: string;
+  /** Found for a title n8n added from the CV, not one the person chose; listed after the person's own titles. */
+  fromCv: boolean;
   /** Where the job takes applications by email, if it does. */
   applyEmail: string | null;
   /** The application email n8n wrote from the CV, with links that open it ready to send. */
@@ -212,7 +214,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
                 {running && " so far"}
                 {shown < total && (
                   <>
-                    , showing the top <strong className="font-semibold text-navy">{count(shown)}</strong>
+                    , showing the first <strong className="font-semibold text-navy">{count(shown)}</strong>
                   </>
                 )}
               </>
@@ -251,7 +253,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
       {data && total === 0 && !ended &&
         (running ? <EmptyState search={data.search} /> : <NoMatches search={data.search} />)}
 
-      {data && shown > 0 && <JobList jobs={data.jobs} writing={writing} />}
+      {data && shown > 0 && <JobList jobs={data.jobs} writing={writing} extraRoles={data.search.extraRoles} />}
 
       {data && shown > 0 && shown < total && (
         <MoreJobs shown={shown} total={total} loading={loadingMore} onShowMore={() => showMore(shown)} />
@@ -274,7 +276,7 @@ function MoreJobs({
   if (shown >= JOBS_MAX) {
     return (
       <p className="text-ink">
-        Showing the top {count(shown)} of {count(total)} matches. Lower scores aren’t listed.
+        Showing the first {count(shown)} of {count(total)} matches. The rest aren’t listed.
       </p>
     );
   }
@@ -282,7 +284,7 @@ function MoreJobs({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-ink">
-        Showing the top {count(shown)} of {count(total)}, highest score first.
+        Showing the first {count(shown)} of {count(total)}.
       </p>
       <button
         type="button"
@@ -364,48 +366,45 @@ function EmptyState({ search }: { search: Payload["search"] }) {
   );
 }
 
-function JobList({ jobs, writing }: { jobs: Job[]; writing: boolean }) {
+function JobList({ jobs, writing, extraRoles }: { jobs: Job[]; writing: boolean; extraRoles: string[] }) {
+  // The API lists the titles the person chose first; the rest were found for titles n8n added from the CV.
+  const split = jobs.findIndex((job) => job.fromCv);
+  const own = split === -1 ? jobs : jobs.slice(0, split);
+  const fromCv = split === -1 ? [] : jobs.slice(split);
+  const cvTitles = extraRoles.join(", ");
+
   return (
     <>
       {/* Phones: stacked cards */}
-      <ul className="flex flex-col gap-3 md:hidden">
-        {jobs.map((job, index) => (
-          <li key={job.id} className={`${card} p-5`}>
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h3 className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</h3>
-                <p className="mt-1 text-ink [overflow-wrap:anywhere]">{job.company}</p>
-                {job.location && <p className="text-sm text-steel-deep [overflow-wrap:anywhere]">{job.location}</p>}
-                <Source source={job.source} />
-              </div>
-              <ScoreBadge score={job.score} />
+      <div className="flex flex-col gap-3 md:hidden">
+        {own.length > 0 && (
+          <ul className="flex flex-col gap-3">
+            {own.map((job, i) => (
+              <JobCard key={job.id} job={job} index={i} writing={writing} />
+            ))}
+          </ul>
+        )}
+        {fromCv.length > 0 && (
+          <>
+            <div className={own.length > 0 ? "mt-5" : ""}>
+              <h2 className="text-lg font-semibold text-navy">Other titles that fit your CV</h2>
+              {cvTitles && <p className="text-sm text-steel-deep [overflow-wrap:anywhere]">{cvTitles}</p>}
             </div>
-            {job.reason && <p className="mt-3 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{job.reason}</p>}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <StatusPill status={job.application ? "drafted" : job.status} />
-              <a
-                href={job.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-job-link={index}
-                className={`rounded-full bg-lemon px-4 py-2 text-sm font-semibold text-navy hover:bg-lemon-dark ${focusRing}`}
-              >
-                View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
-              </a>
-            </div>
-            {job.applyEmail && (
-              <div className="mt-4">
-                <ApplyByEmail job={job} writing={writing} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+            <ul className="flex flex-col gap-3">
+              {fromCv.map((job, i) => (
+                <JobCard key={job.id} job={job} index={own.length + i} writing={writing} />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
 
       {/* Tablet and up: table */}
       <div className={`${card} hidden overflow-x-auto md:block`}>
         <table className="w-full text-left">
-          <caption className="sr-only">Matched jobs, highest score first</caption>
+          <caption className="sr-only">
+            Matched jobs: the titles you chose first, then other titles that fit your CV, highest score first in each
+          </caption>
           <thead className="bg-navy text-white">
             <tr>
               <th scope="col" className="px-5 py-3 font-semibold">Role</th>
@@ -416,45 +415,102 @@ function JobList({ jobs, writing }: { jobs: Job[]; writing: boolean }) {
               <th scope="col" className="px-5 py-3"><span className="sr-only">Link</span></th>
             </tr>
           </thead>
-          <tbody>
-            {jobs.map((job, index) => (
-              <Fragment key={job.id}>
-                <tr className="border-t border-steel/50 align-top">
-                  <td className="px-5 py-4">
-                    <span className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</span>
-                    {job.reason && <p className="mt-1 max-w-md text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">{job.reason}</p>}
-                  </td>
-                  <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">
-                    {job.company}
-                    <Source source={job.source} />
-                  </td>
-                  <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.location ?? "—"}</td>
-                  <td className="px-5 py-4"><ScoreBadge score={job.score} /></td>
-                  <td className="px-5 py-4"><StatusPill status={job.application ? "drafted" : job.status} /></td>
-                  <td className="px-5 py-4 text-right">
-                    <a
-                      href={job.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-job-link={index}
-                      className={`inline-flex rounded-full bg-lemon px-4 py-2 text-sm font-semibold whitespace-nowrap text-navy hover:bg-lemon-dark ${focusRing}`}
-                    >
-                      View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
-                    </a>
-                  </td>
-                </tr>
-                {job.applyEmail && (
-                  <tr>
-                    <td colSpan={6} className="px-5 pb-5">
-                      <ApplyByEmail job={job} writing={writing} />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
+          {own.length > 0 && (
+            <tbody>
+              {own.map((job, i) => (
+                <JobRows key={job.id} job={job} index={i} writing={writing} />
+              ))}
+            </tbody>
+          )}
+          {fromCv.length > 0 && (
+            <tbody>
+              <tr className="border-t border-steel/50 bg-mist">
+                <th colSpan={6} scope="rowgroup" className="px-5 py-3 font-normal [overflow-wrap:anywhere]">
+                  <span className="font-semibold text-navy">Other titles that fit your CV</span>
+                  {cvTitles && <span className="text-sm text-steel-deep"> · {cvTitles}</span>}
+                </th>
+              </tr>
+              {fromCv.map((job, i) => (
+                <JobRows key={job.id} job={job} index={own.length + i} writing={writing} />
+              ))}
+            </tbody>
+          )}
         </table>
       </div>
+    </>
+  );
+}
+
+/** One job on a phone. `index` counts from the top of the whole list (for focus after "Show more"). */
+function JobCard({ job, index, writing }: { job: Job; index: number; writing: boolean }) {
+  return (
+    <li className={`${card} p-5`}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</h3>
+          <p className="mt-1 text-ink [overflow-wrap:anywhere]">{job.company}</p>
+          {job.location && <p className="text-sm text-steel-deep [overflow-wrap:anywhere]">{job.location}</p>}
+          <Source source={job.source} />
+        </div>
+        <ScoreBadge score={job.score} />
+      </div>
+      {job.reason && <p className="mt-3 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{job.reason}</p>}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <StatusPill status={job.application ? "drafted" : job.status} />
+        <a
+          href={job.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-job-link={index}
+          className={`rounded-full bg-lemon px-4 py-2 text-sm font-semibold text-navy hover:bg-lemon-dark ${focusRing}`}
+        >
+          View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
+        </a>
+      </div>
+      {job.applyEmail && (
+        <div className="mt-4">
+          <ApplyByEmail job={job} writing={writing} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** One job in the table: its row and, for a job that takes applications by email, the email row. */
+function JobRows({ job, index, writing }: { job: Job; index: number; writing: boolean }) {
+  return (
+    <>
+      <tr className="border-t border-steel/50 align-top">
+        <td className="px-5 py-4">
+          <span className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</span>
+          {job.reason && <p className="mt-1 max-w-md text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">{job.reason}</p>}
+        </td>
+        <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">
+          {job.company}
+          <Source source={job.source} />
+        </td>
+        <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.location ?? "—"}</td>
+        <td className="px-5 py-4"><ScoreBadge score={job.score} /></td>
+        <td className="px-5 py-4"><StatusPill status={job.application ? "drafted" : job.status} /></td>
+        <td className="px-5 py-4 text-right">
+          <a
+            href={job.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-job-link={index}
+            className={`inline-flex rounded-full bg-lemon px-4 py-2 text-sm font-semibold whitespace-nowrap text-navy hover:bg-lemon-dark ${focusRing}`}
+          >
+            View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
+          </a>
+        </td>
+      </tr>
+      {job.applyEmail && (
+        <tr>
+          <td colSpan={6} className="px-5 pb-5">
+            <ApplyByEmail job={job} writing={writing} />
+          </td>
+        </tr>
+      )}
     </>
   );
 }
