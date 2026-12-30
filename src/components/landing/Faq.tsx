@@ -11,11 +11,11 @@ const QUESTIONS = [
   },
   {
     q: "Will it apply to jobs without asking me?",
-    a: "No. When a role lists an email address, it drafts an application from your CV and emails you first. Nothing goes to an employer until you reply Approve.",
+    a: "No. It never sends anything to an employer. When a role takes applications by email, it writes the email from your CV, and Apply by email opens it in your Gmail with the company\u2019s address filled in. You attach your CV and press Send.",
   },
   {
     q: "Where is my CV kept, and who can see it?",
-    a: "In a private storage bucket that only the job search can read. It is only attached to an application you have approved.",
+    a: "In a private storage bucket that only the job search can read. It is used to match and score jobs and to write your application emails, and is never sent to an employer.",
   },
   {
     q: "How often does it search?",

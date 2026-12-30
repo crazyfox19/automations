@@ -4,7 +4,7 @@ import { SearchForm } from "@/components/SearchForm";
 const NEXT = [
   { when: "In about 10 seconds", what: "your results page fills with scored roles." },
   { when: "Every morning at 7:00", what: "new matches land in your inbox." },
-  { when: "Whenever a role has an email", what: "a draft application waits for your approval." },
+  { when: "Whenever a role takes email applications", what: "the email is written, ready to open in your Gmail." },
 ];
 
 export function SearchSection() {
@@ -27,7 +27,7 @@ export function SearchSection() {
           <div data-reveal className="order-3 flex flex-col gap-2.5 lg:gap-10">
             <p className="text-base leading-[1.55] text-ink sm:text-[17px]">
               Your CV is kept in a private store. The search gets a link to it that stops working
-              after 7 days, and nothing goes to an employer until you say yes.
+              after 7 days, and nothing is ever sent to an employer for you.
             </p>
             <div>
               <h3 className="mb-3.5 hidden text-[17px] font-semibold text-ink lg:block">After you press Search</h3>

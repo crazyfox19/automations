@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { gmailAccount, gmailComposeUrl, mailtoUrl, plainEmail } from "@/lib/apply-email";
 import { db } from "@/lib/db";
 import { JOBS_PAGE, MIN_SCORE, jobsLimitSchema } from "@/lib/validation";
 
@@ -25,6 +26,10 @@ export async function GET(
       locations: true,
       remoteOnly: true,
       createdAt: true,
+      // Set when n8n marks the search done; the application emails are written in the seconds after.
+      updatedAt: true,
+      // Never sent to the page: only used to open the drafts in the person's own Gmail account.
+      email: true,
       _count: { select: { jobs: { where: shown } } },
       jobs: {
         where: shown,
@@ -41,6 +46,13 @@ export async function GET(
           url: true,
           source: true,
           status: true,
+          applyEmail: true,
+          // The application email n8n wrote, for jobs that take applications by email.
+          applications: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { toEmail: true, subject: true, body: true },
+          },
         },
       },
     },
@@ -50,9 +62,24 @@ export async function GET(
     return NextResponse.json({ error: "Search not found." }, { status: 404 });
   }
 
-  const { jobs, _count, ...meta } = search;
+  const { jobs, _count, email, ...meta } = search;
+  const account = gmailAccount(email);
   return NextResponse.json(
-    { search: meta, jobs, total: _count.jobs, fetchedAt: new Date().toISOString() },
+    {
+      search: meta,
+      jobs: jobs.map(({ applyEmail, applications, ...job }) => {
+        const draft = applications[0];
+        const to = plainEmail(draft?.toEmail) ?? plainEmail(applyEmail);
+        const letter = to && draft?.subject && draft.body ? { to, subject: draft.subject, body: draft.body } : null;
+        return {
+          ...job,
+          applyEmail: to,
+          application: letter && { ...letter, gmailUrl: gmailComposeUrl(letter, account), mailtoUrl: mailtoUrl(letter) },
+        };
+      }),
+      total: _count.jobs,
+      fetchedAt: new Date().toISOString(),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

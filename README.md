@@ -29,6 +29,7 @@ npm run dev                 # http://localhost:3000
 3. Job titles are chosen from the list in `src/lib/job-titles.json` (101 titles in 17 groups); the server accepts no others.
 4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
 5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every second while the search runs and every 15 seconds after. It returns the top jobs scoring 50 or more and their `total`; "Show more" raises the limit by 40, up to 1,000.
+6. For a job whose ad gives an email address to apply to, n8n writes the application email from the CV in the seconds after the search finishes (the page keeps checking every second until it's there). The page shows it with **Apply by email**, which opens Gmail with the company's address, subject and message filled in (from the searcher's Gmail account when their address is a Gmail one), **Use another email app** (`mailto:`), **Copy message** and **Read the email**. Links can't attach files, so the person attaches their CV and sends it from their own mailbox. Nothing is ever sent for them. The links are built in `src/lib/apply-email.ts`.
 
 ## R2 bucket CORS
 
@@ -50,10 +51,10 @@ The browser uploads directly to R2, so the bucket needs a CORS rule (R2 → buck
 Tables and columns are snake_case and are shared with n8n, so keep them in step with `prisma/schema.prisma`:
 
 - `searches`: id, name, email, cv_key, roles[] (titles from the list; older searches have free text), extra_roles[] (titles n8n added from the CV), locations[] and places (chosen places; empty means anywhere), remote_only (default false), daily_emails, status (pending, sent, failed, done or no_cv_text), created_at, updated_at
-- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, posted_at, status (new or applied), created_at, updated_at. Jobs scoring under 50 are kept but not shown or emailed.
+- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, posted_at, status (new; applied is left from an older flow), created_at, updated_at. Jobs scoring under 50 are kept but not shown or emailed.
 - `cv_profiles`: cv_key, status (reading, ready or failed), cv_text, level, years, country, roles[], written by n8n
 - `job_pool`: jobs collected from the job boards every 3 hours by n8n, searched by title words
-- `applications`: id, job_id → jobs, status (drafted, approved or sent), to_email, subject, body, sent_at, created_at, updated_at
+- `applications`: id, job_id → jobs, status (drafted; approved and sent are left from an older flow), to_email, subject, body, sent_at, created_at, updated_at. n8n writes one for each new job scored 50 or more whose ad gives an email address (up to 10 a run).
 
 To deploy the schema to a hosted database, run `npm run db:deploy` with `DATABASE_URL` pointing at it. Only migrations are applied; no data is changed.
 
@@ -71,7 +72,7 @@ Three workflows run on the self-hosted n8n (Coolify). Copies are in `n8n/` (the 
 
 | Workflow | File | What it does |
 | --- | --- | --- |
-| **Job Search + Applications** | `job-search-workflow-coolify.json` | Webhook `job-search` and the 07:00 run: loads the search and its CV profile, searches Himalayas live and `job_pool`, keeps jobs that fit the titles, level and places, scores the best 64 (40 for the 07:00 run) through OpenRouter, saves them, emails the match digest and drafts applications for approval. |
+| **Job Search + Applications** | `job-search-workflow-coolify.json` | Webhook `job-search` and the 07:00 run: loads the search and its CV profile, searches Himalayas live and `job_pool`, keeps jobs that fit the titles, level and places, scores the best 64 (40 for the 07:00 run) through OpenRouter, saves them, writes an application email for each new job scored 50 or more that takes email applications, then emails the match digest with **Apply by email** buttons. It never sends anything to an employer. |
 | **Job Search: Read CV** | `job-search-read-cv-workflow.json` | Webhook `cv-read` (and called by the main workflow when needed): reads the CV text from R2 and stores its profile in `cv_profiles`. |
 | **Job Search: Job Pool** | `job-search-job-pool-workflow.json` | Every 3 hours: fills `job_pool` from We Work Remotely, RemoteOK, Arbeitnow, Remotive, Jobicy, Working Nomads and, once a day, JSearch. |
 

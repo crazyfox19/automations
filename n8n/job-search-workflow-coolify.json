@@ -333,11 +333,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4608,
+        5856,
         160
       ],
       "parameters": {
-        "jsCode": "// Builds the match email (HTML + plain text), its subject and the inbox preview line.\n// Email-safe: tables for layout, inline styles, system fonts, no images.\nconst ctx = $('Search Context').first().json;\nconst SITE = 'https://job-search.13.140.216.48.sslip.io';\nconst SHOW = 10;\nconst FONT = \"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif\";\nconst C = { navy: '#0B1F3A', ink: '#13294B', soft: '#4A6584', glacier: '#DCEBF5', glacier2: '#C9DDEC', mist: '#F3F8FC', lemon: '#F5E663', white: '#FFFFFF' };\n\nfunction esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'); }\nfunction safeUrl(u) { u = String(u || ''); return /^https?:\\/\\//i.test(u) ? u : SITE; }\nfunction plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }\nfunction listText(items, more) {\n  items = items.filter(Boolean);\n  if (items.length <= 2) return items.join(' and ');\n  return items[0] + ' and ' + (items.length - 1) + ' ' + more;\n}\nfunction clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }\n\n// Only jobs this person hasn't been sent before. The 07:00 run sees the past week's jobs again,\n// so with nothing new there is no email; older matches stay on the results page.\nconst fresh = $input.all().map(function (i) { return i.json; })\n  .filter(function (j) { return j.isNew && Number(j.score) >= 50; })\n  .sort(function (a, b) { return b.score - a.score; });\nif (fresh.length === 0) return [];\nconst lead = fresh[0];\nconst shown = fresh.slice(0, SHOW);\nconst roles = listText(ctx.roles || [], 'more');\nconst places = ctx.locations || [];\n// \"Remote Data Analyst roles in Nigeria\" / \"Data Analyst roles anywhere in the world\"\nconst scope = (ctx.remoteOnly ? 'remote ' : '') + roles + ' roles ' + (places.length ? 'in ' + listText(places, 'other places') : (ctx.remoteOnly ? 'anywhere' : 'anywhere in the world'));\nconst firstName = String(ctx.name || '').trim().split(/\\s+/)[0];\nconst resultsUrl = SITE + '/results/' + encodeURIComponent(ctx.searchId);\n// Opens a page with a Stop button (mail scanners open links, so the link itself changes nothing).\nconst stopUrl = SITE + '/stop/' + encodeURIComponent(ctx.searchId);\n\nconst heading = plural(fresh.length, 'new match', 'new matches');\nconst subject = heading + ' for ' + clip(roles, 60) + ', top score ' + lead.score;\nconst preheader = 'Top match: ' + clip(lead.title, 70) + ' at ' + clip(lead.company, 40) + ' · ' + clip(lead.location || 'Remote', 40) + ' · ' + lead.score + '/100';\n\nconst intro = esc(scope.charAt(0).toUpperCase() + scope.slice(1)) + ', scored against your CV. Highest scores first.';\n\nfunction badge(score) {\n  // 85+ lemon, 70-84 glacier, 50-69 white with a steel ring (the same as the results page).\n  const bg = score >= 85 ? C.lemon : score >= 70 ? C.glacier2 : C.white;\n  const ring = score >= 70 ? '' : 'border:1px solid #7A93AD;';\n  return '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' +\n    '<td align=\"center\" valign=\"middle\" width=\"44\" height=\"28\" style=\"width:44px;height:28px;border-radius:14px;background:' + bg + ';' + ring + 'color:' + C.navy + ';font:700 14px/' + (ring ? '26px ' : '28px ') + FONT + ';\">' + score + '</td>' +\n    '</tr></table>';\n}\nfunction card(j) {\n  const url = esc(safeUrl(j.url));\n  const meta = esc(j.company) + ' · ' + esc(j.location || 'Remote');\n  return '<tr><td class=\"px\" style=\"padding:0 24px 12px;\">' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.mist + ';border-radius:12px;\"><tr>' +\n    '<td width=\"60\" valign=\"top\" style=\"width:60px;padding:16px 0 16px 16px;\">' + badge(j.score) + '</td>' +\n    '<td valign=\"top\" style=\"padding:14px 16px 16px 4px;font-family:' + FONT + ';\">' +\n    '<a href=\"' + url + '\" style=\"color:' + C.navy + ';font-size:16px;line-height:1.35;font-weight:700;text-decoration:none;\">' + esc(j.title) + '</a>' +\n    '<div style=\"margin-top:4px;font-size:14px;line-height:1.4;color:' + C.soft + ';\">' + meta + '</div>' +\n    (j.reason ? '<div style=\"margin-top:8px;font-size:14px;line-height:1.5;color:' + C.ink + ';\">' + esc(j.reason) + '</div>' : '') +\n    '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:12px;\"><tr>' +\n    '<td style=\"border-radius:8px;background:' + C.navy + ';\"><a href=\"' + url + '\" style=\"display:inline-block;padding:9px 16px;font:600 14px/1.2 ' + FONT + ';color:' + C.white + ';text-decoration:none;border-radius:8px;\">View job</a></td>' +\n    '</tr></table>' +\n    '</td></tr></table></td></tr>';\n}\n\nconst ctaLabel = fresh.length > shown.length ? 'See all ' + fresh.length + ' new matches on your results page' : 'See all your matches on the results page';\nconst filler = new Array(80).join('&#847;&zwnj;&nbsp;');\n\nconst html = '<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">' +\n  '<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">' +\n  '<meta name=\"color-scheme\" content=\"light only\"><meta name=\"supported-color-schemes\" content=\"light only\">' +\n  '<title>' + esc(subject) + '</title>' +\n  // Phones: the white card runs edge to edge and the side padding shrinks (Gmail, Apple Mail and Outlook apps read this).\n  '<style>@media only screen and (max-width:480px){.wrap{padding:0 !important}.box{border-radius:0 !important}.px{padding-left:16px !important;padding-right:16px !important}}</style>' +\n  '</head>' +\n  '<body style=\"margin:0;padding:0;background:' + C.glacier + ';\">' +\n  '<div style=\"display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:' + C.glacier + ';opacity:0;\">' + esc(preheader) + filler + '</div>' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.glacier + ';\"><tr><td class=\"wrap\" align=\"center\" style=\"padding:24px 12px;\">' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" class=\"box\" style=\"max-width:600px;background:' + C.white + ';border-radius:16px;overflow:hidden;\">' +\n  // Header\n  '<tr><td class=\"px\" style=\"background:' + C.navy + ';padding:18px 24px;font:600 18px/1.2 ' + FONT + ';color:' + C.white + ';letter-spacing:-0.01em;\">' +\n  '<a href=\"' + SITE + '\" style=\"color:' + C.white + ';text-decoration:none;\">Job Search</a></td></tr>' +\n  // Intro\n  '<tr><td class=\"px\" style=\"padding:28px 24px 20px;font-family:' + FONT + ';color:' + C.ink + ';\">' +\n  (firstName ? '<div style=\"font-size:15px;line-height:1.5;margin:0 0 6px;\">Hi ' + esc(firstName) + ',</div>' : '') +\n  '<div style=\"font-size:26px;line-height:1.2;font-weight:700;color:' + C.navy + ';letter-spacing:-0.01em;margin:0 0 8px;\">' + heading + '</div>' +\n  '<div style=\"font-size:15px;line-height:1.55;margin:0;\">' + intro + '</div>' +\n  '</td></tr>' +\n  // Cards\n  shown.map(card).join('') +\n  // Results page\n  '<tr><td class=\"px\" style=\"padding:8px 24px 28px;\">' +\n  '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' +\n  '<td style=\"border-radius:10px;background:' + C.lemon + ';\"><a href=\"' + esc(resultsUrl) + '\" style=\"display:inline-block;padding:13px 20px;font:700 15px/1.2 ' + FONT + ';color:' + C.navy + ';text-decoration:none;border-radius:10px;\">' + ctaLabel + '</a></td>' +\n  '</tr></table></td></tr>' +\n  '</table>' +\n  // Footer\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width:600px;\"><tr><td class=\"px\" style=\"padding:18px 24px 8px;font:13px/1.55 ' + FONT + ';color:' + C.soft + ';\">' +\n  'You get this because you searched for ' + esc(roles) + ' on <a href=\"' + SITE + '\" style=\"color:' + C.soft + ';\">Job Search</a>. ' +\n  'Your newest search runs again every morning at 07:00 Lagos time, and you get an email only when it finds new matches. ' +\n  '<a href=\"' + esc(stopUrl) + '\" style=\"color:' + C.soft + ';\">Stop daily emails</a>' +\n  '</td></tr></table>' +\n  '</td></tr></table></body></html>';\n\n// Plain-text copy for mail apps that show text only (also helps keep it out of spam).\nconst text = [\n  firstName ? 'Hi ' + firstName + ',' : '',\n  '',\n  heading + ': ' + scope + ', scored against your CV. Highest scores first.',\n  '',\n].concat(shown.map(function (j) {\n  return j.score + '  ' + j.title + ' - ' + j.company + ' · ' + (j.location || 'Remote') +\n    (j.reason ? '\\n    ' + j.reason : '') + '\\n    ' + safeUrl(j.url) + '\\n';\n})).concat([\n  ctaLabel + ': ' + resultsUrl,\n  '',\n  'Your newest search runs again every morning at 07:00 Lagos time, and you get an email only when it finds new matches.',\n  'Stop daily emails: ' + stopUrl,\n]).join('\\n').replace(/^\\n+/, '');\n\nreturn [{ json: { subject: subject, preheader: preheader, html: html, text: text, count: fresh.length } }];\n"
+        "jsCode": "// Builds the match email (HTML + plain text), its subject and the inbox preview line.\n// Email-safe: tables for layout, inline styles, system fonts, no images.\nconst ctx = $('Search Context').first().json;\nconst SITE = 'https://job-search.13.140.216.48.sslip.io';\nconst SHOW = 10;\nconst FONT = \"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif\";\nconst C = { navy: '#0B1F3A', ink: '#13294B', soft: '#4A6584', glacier: '#DCEBF5', glacier2: '#C9DDEC', mist: '#F3F8FC', lemon: '#F5E663', white: '#FFFFFF' };\n\nfunction esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'); }\nfunction safeUrl(u) { u = String(u || ''); return /^https?:\\/\\//i.test(u) ? u : SITE; }\nfunction plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }\nfunction listText(items, more) {\n  items = items.filter(Boolean);\n  if (items.length <= 2) return items.join(' and ');\n  return items[0] + ' and ' + (items.length - 1) + ' ' + more;\n}\nfunction clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }\n\n// Application emails written in this run (Jobs To Draft), by job id. \"Apply by email\" opens one in Gmail, from\n// the address the person searched with when it's a Gmail address, with the company's address, subject and\n// message filled in; they attach their CV and send it. Same links as src/lib/apply-email.ts on the website.\nconst PLAIN_EMAIL = /^[^\\s@<>()[\\]\\\\,;:\"'?&#%/]+@[^\\s@<>()[\\]\\\\,;:\"'?&#%/]+\\.[a-z]{2,}$/i;\nconst drafts = {};\nif ($('Parse Draft').isExecuted) {\n  $('Parse Draft').all().forEach(function (i) {\n    const d = i.json || {};\n    if (d.jobId && d.subject && d.body && PLAIN_EMAIL.test(String(d.toEmail || ''))) drafts[d.jobId] = d;\n  });\n}\nconst searchEmail = String(ctx.email || '').trim();\nconst account = PLAIN_EMAIL.test(searchEmail) && /@(gmail|googlemail)\\.com$/i.test(searchEmail) ? searchEmail : '';\nfunction gmailUrl(d) {\n  const p = [['view', 'cm'], ['fs', '1'], ['to', d.toEmail], ['su', d.subject], ['body', d.body]];\n  if (account) p.push(['authuser', account]);\n  return 'https://mail.google.com/mail/?' + p.map(function (kv) { return kv[0] + '=' + encodeURIComponent(kv[1]); }).join('&');\n}\nfunction mailtoUrl(d) {\n  return 'mailto:' + d.toEmail + '?subject=' + encodeURIComponent(d.subject) + '&body=' + encodeURIComponent(String(d.body).replace(/\\r?\\n/g, '\\r\\n'));\n}\n\n// Only jobs this person hasn't been sent before. The 07:00 run sees the past week's jobs again,\n// so with nothing new there is no email; older matches stay on the results page.\nconst fresh = $('Attach Job IDs').all().map(function (i) { return i.json; })\n  .filter(function (j) { return j.isNew && Number(j.score) >= 50; })\n  .sort(function (a, b) { return b.score - a.score; });\nif (fresh.length === 0) return [];\nconst lead = fresh[0];\nconst shown = fresh.slice(0, SHOW);\nconst roles = listText(ctx.roles || [], 'more');\nconst places = ctx.locations || [];\n// \"Remote Data Analyst roles in Nigeria\" / \"Data Analyst roles anywhere in the world\"\nconst scope = (ctx.remoteOnly ? 'remote ' : '') + roles + ' roles ' + (places.length ? 'in ' + listText(places, 'other places') : (ctx.remoteOnly ? 'anywhere' : 'anywhere in the world'));\nconst firstName = String(ctx.name || '').trim().split(/\\s+/)[0];\nconst resultsUrl = SITE + '/results/' + encodeURIComponent(ctx.searchId);\n// Opens a page with a Stop button (mail scanners open links, so the link itself changes nothing).\nconst stopUrl = SITE + '/stop/' + encodeURIComponent(ctx.searchId);\n\nconst heading = plural(fresh.length, 'new match', 'new matches');\nconst subject = heading + ' for ' + clip(roles, 60) + ', top score ' + lead.score;\nconst preheader = 'Top match: ' + clip(lead.title, 70) + ' at ' + clip(lead.company, 40) + ' · ' + clip(lead.location || 'Remote', 40) + ' · ' + lead.score + '/100';\n\nconst drafted = shown.filter(function (j) { return drafts[j.jobId]; }).length;\nconst draftNote = drafted === 0 ? '' : drafted === 1\n  ? ' One of them takes applications by email, so we wrote that email for you.'\n  : ' ' + drafted + ' of them take applications by email, so we wrote those emails for you.';\nconst intro = esc(scope.charAt(0).toUpperCase() + scope.slice(1)) + ', scored against your CV. Highest scores first.' + esc(draftNote);\n\nfunction badge(score) {\n  // 85+ lemon, 70-84 glacier, 50-69 white with a steel ring (the same as the results page).\n  const bg = score >= 85 ? C.lemon : score >= 70 ? C.glacier2 : C.white;\n  const ring = score >= 70 ? '' : 'border:1px solid #7A93AD;';\n  return '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' +\n    '<td align=\"center\" valign=\"middle\" width=\"44\" height=\"28\" style=\"width:44px;height:28px;border-radius:14px;background:' + bg + ';' + ring + 'color:' + C.navy + ';font:700 14px/' + (ring ? '26px ' : '28px ') + FONT + ';\">' + score + '</td>' +\n    '</tr></table>';\n}\nfunction button(href, label, filled) {\n  return '<td style=\"border-radius:8px;background:' + (filled ? C.navy : C.white) + ';' + (filled ? '' : 'border:1px solid ' + C.navy + ';') + '\">' +\n    '<a href=\"' + esc(href) + '\" style=\"display:inline-block;padding:' + (filled ? '9px 16px' : '8px 15px') + ';font:600 14px/1.2 ' + FONT + ';color:' + (filled ? C.white : C.navy) + ';text-decoration:none;border-radius:8px;\">' + label + '</a></td>';\n}\n// \"View job\" on every card; for a job with a written application, \"Apply by email\" first, with a note.\nfunction actions(j, url) {\n  const d = drafts[j.jobId];\n  if (!d) {\n    return '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:12px;\"><tr>' +\n      button(safeUrl(j.url), 'View job', true) + '</tr></table>';\n  }\n  return '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin-top:12px;\"><tr>' +\n    button(gmailUrl(d), 'Apply by email', true) + '<td width=\"8\" style=\"width:8px;\"></td>' + button(safeUrl(j.url), 'View job', false) +\n    '</tr></table>' +\n    '<div style=\"margin-top:8px;font-size:13px;line-height:1.5;color:' + C.soft + ';\">Opens Gmail with your application to ' + esc(d.toEmail) + ' already written. Attach your CV, then send. ' +\n    '<a href=\"' + esc(mailtoUrl(d)) + '\" style=\"color:' + C.soft + ';\">Use another email app</a></div>';\n}\nfunction card(j) {\n  const url = esc(safeUrl(j.url));\n  const meta = esc(j.company) + ' · ' + esc(j.location || 'Remote');\n  return '<tr><td class=\"px\" style=\"padding:0 24px 12px;\">' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.mist + ';border-radius:12px;\"><tr>' +\n    '<td width=\"60\" valign=\"top\" style=\"width:60px;padding:16px 0 16px 16px;\">' + badge(j.score) + '</td>' +\n    '<td valign=\"top\" style=\"padding:14px 16px 16px 4px;font-family:' + FONT + ';\">' +\n    '<a href=\"' + url + '\" style=\"color:' + C.navy + ';font-size:16px;line-height:1.35;font-weight:700;text-decoration:none;\">' + esc(j.title) + '</a>' +\n    '<div style=\"margin-top:4px;font-size:14px;line-height:1.4;color:' + C.soft + ';\">' + meta + '</div>' +\n    (j.reason ? '<div style=\"margin-top:8px;font-size:14px;line-height:1.5;color:' + C.ink + ';\">' + esc(j.reason) + '</div>' : '') +\n    actions(j, url) +\n    '</td></tr></table></td></tr>';\n}\n\nconst ctaLabel = fresh.length > shown.length ? 'See all ' + fresh.length + ' new matches on your results page' : 'See all your matches on the results page';\nconst filler = new Array(80).join('&#847;&zwnj;&nbsp;');\n\nconst html = '<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">' +\n  '<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">' +\n  '<meta name=\"color-scheme\" content=\"light only\"><meta name=\"supported-color-schemes\" content=\"light only\">' +\n  '<title>' + esc(subject) + '</title>' +\n  // Phones: the white card runs edge to edge and the side padding shrinks (Gmail, Apple Mail and Outlook apps read this).\n  '<style>@media only screen and (max-width:480px){.wrap{padding:0 !important}.box{border-radius:0 !important}.px{padding-left:16px !important;padding-right:16px !important}}</style>' +\n  '</head>' +\n  '<body style=\"margin:0;padding:0;background:' + C.glacier + ';\">' +\n  '<div style=\"display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:' + C.glacier + ';opacity:0;\">' + esc(preheader) + filler + '</div>' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.glacier + ';\"><tr><td class=\"wrap\" align=\"center\" style=\"padding:24px 12px;\">' +\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" class=\"box\" style=\"max-width:600px;background:' + C.white + ';border-radius:16px;overflow:hidden;\">' +\n  // Header\n  '<tr><td class=\"px\" style=\"background:' + C.navy + ';padding:18px 24px;font:600 18px/1.2 ' + FONT + ';color:' + C.white + ';letter-spacing:-0.01em;\">' +\n  '<a href=\"' + SITE + '\" style=\"color:' + C.white + ';text-decoration:none;\">Job Search</a></td></tr>' +\n  // Intro\n  '<tr><td class=\"px\" style=\"padding:28px 24px 20px;font-family:' + FONT + ';color:' + C.ink + ';\">' +\n  (firstName ? '<div style=\"font-size:15px;line-height:1.5;margin:0 0 6px;\">Hi ' + esc(firstName) + ',</div>' : '') +\n  '<div style=\"font-size:26px;line-height:1.2;font-weight:700;color:' + C.navy + ';letter-spacing:-0.01em;margin:0 0 8px;\">' + heading + '</div>' +\n  '<div style=\"font-size:15px;line-height:1.55;margin:0;\">' + intro + '</div>' +\n  '</td></tr>' +\n  // Cards\n  shown.map(card).join('') +\n  // Results page\n  '<tr><td class=\"px\" style=\"padding:8px 24px 28px;\">' +\n  '<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' +\n  '<td style=\"border-radius:10px;background:' + C.lemon + ';\"><a href=\"' + esc(resultsUrl) + '\" style=\"display:inline-block;padding:13px 20px;font:700 15px/1.2 ' + FONT + ';color:' + C.navy + ';text-decoration:none;border-radius:10px;\">' + ctaLabel + '</a></td>' +\n  '</tr></table></td></tr>' +\n  '</table>' +\n  // Footer\n  '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"max-width:600px;\"><tr><td class=\"px\" style=\"padding:18px 24px 8px;font:13px/1.55 ' + FONT + ';color:' + C.soft + ';\">' +\n  'You get this because you searched for ' + esc(roles) + ' on <a href=\"' + SITE + '\" style=\"color:' + C.soft + ';\">Job Search</a>. ' +\n  'Your newest search runs again every morning at 07:00 Lagos time, and you get an email only when it finds new matches. ' +\n  '<a href=\"' + esc(stopUrl) + '\" style=\"color:' + C.soft + ';\">Stop daily emails</a>' +\n  '</td></tr></table>' +\n  '</td></tr></table></body></html>';\n\n// Plain-text copy for mail apps that show text only (also helps keep it out of spam).\nconst text = [\n  firstName ? 'Hi ' + firstName + ',' : '',\n  '',\n  heading + ': ' + scope + ', scored against your CV. Highest scores first.' + draftNote,\n  '',\n].concat(shown.map(function (j) {\n  return j.score + '  ' + j.title + ' - ' + j.company + ' · ' + (j.location || 'Remote') +\n    (j.reason ? '\\n    ' + j.reason : '') + '\\n    ' + safeUrl(j.url) +\n    (drafts[j.jobId] ? '\\n    Apply by email (opens Gmail with your application written; attach your CV): ' + gmailUrl(drafts[j.jobId]) : '') + '\\n';\n})).concat([\n  ctaLabel + ': ' + resultsUrl,\n  '',\n  'Your newest search runs again every morning at 07:00 Lagos time, and you get an email only when it finds new matches.',\n  'Stop daily emails: ' + stopUrl,\n]).join('\\n').replace(/^\\n+/, '');\n\nreturn [{ json: { subject: subject, preheader: preheader, html: html, text: text, count: fresh.length } }];\n"
       }
     },
     {
@@ -348,7 +348,7 @@
       "typeVersion": 2.1,
       "onError": "continueRegularOutput",
       "position": [
-        4832,
+        6080,
         160
       ],
       "parameters": {
@@ -372,55 +372,6 @@
       }
     },
     {
-      "id": "7a1bb18c-c68a-43a3-ab54-324f64dc576e",
-      "name": "New Jobs With Apply Email",
-      "type": "n8n-nodes-base.filter",
-      "typeVersion": 2.2,
-      "position": [
-        4608,
-        420
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 1
-          },
-          "conditions": [
-            {
-              "leftValue": "={{ $json.applyEmail }}",
-              "operator": {
-                "type": "string",
-                "operation": "notEmpty",
-                "singleValue": true
-              }
-            },
-            {
-              "leftValue": "={{ $json.isNew }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            },
-            {
-              "id": "f06a4e71-3b0c-4ba0-b72c-5fe0ab5f34a4",
-              "leftValue": "={{ Number($json.score) }}",
-              "rightValue": 70,
-              "operator": {
-                "type": "number",
-                "operation": "gte"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
-    },
-    {
       "id": "49043abd-9aad-4dee-bd68-b0e6455e593b",
       "name": "Draft Application Email (AI)",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
@@ -428,7 +379,7 @@
       "retryOnFail": true,
       "onError": "continueRegularOutput",
       "position": [
-        4832,
+        5056,
         420
       ],
       "parameters": {
@@ -454,7 +405,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        4832,
+        5056,
         640
       ],
       "parameters": {
@@ -477,12 +428,13 @@
       "name": "Parse Draft",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "alwaysOutputData": true,
       "position": [
-        5184,
+        5408,
         420
       ],
       "parameters": {
-        "jsCode": "const out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  const text = (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  let draft;\n  try { draft = JSON.parse(m ? m[0] : text); } catch (e) { continue; }\n  if (!draft || !draft.subject || !draft.body) continue;\n  const job = $('New Jobs With Apply Email').itemMatching(i).json;\n  out.push({ json: {\n    jobId: job.jobId,\n    jobTitle: job.title,\n    company: job.company,\n    jobUrl: job.url,\n    score: job.score,\n    toEmail: job.applyEmail,\n    subject: String(draft.subject).slice(0, 200),\n    body: String(draft.body).slice(0, 5000)\n  } });\n}\nreturn out;"
+        "jsCode": "// The drafts that came back as valid JSON. With none, an empty item keeps the match email going.\nconst out = [];\nconst items = $input.all();\nfor (let i = 0; i < items.length; i++) {\n  const r = items[i].json || {};\n  const text = (r.content || []).map(function (c) { return c.text || ''; }).join('') || r.text || r.merged_response || '';\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  let draft;\n  try { draft = JSON.parse(m ? m[0] : text); } catch (e) { continue; }\n  if (!draft || !draft.subject || !draft.body) continue;\n  const job = $('Jobs To Draft').itemMatching(i).json;\n  out.push({ json: {\n    jobId: job.jobId,\n    jobTitle: job.title,\n    company: job.company,\n    jobUrl: job.url,\n    score: job.score,\n    toEmail: String(job.applyEmail).trim(),\n    subject: String(draft.subject).slice(0, 200),\n    body: String(draft.body).slice(0, 5000)\n  } });\n}\nreturn out;"
       }
     },
     {
@@ -490,60 +442,24 @@
       "name": "Save Draft Application",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "position": [
-        5408,
+        5632,
         420
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO applications (job_id, status, to_email, subject, body)\nVALUES ($1::uuid, 'drafted', $2, $3, $4)\nRETURNING id",
+        "query": "INSERT INTO applications (job_id, to_email, subject, body)\nSELECT d.job_id, d.to_email, d.subject, d.body\nFROM jsonb_to_recordset($1::jsonb) AS d(job_id uuid, to_email text, subject text, body text)\nRETURNING id",
         "options": {
-          "queryBatching": "independently",
-          "queryReplacement": "={{ [$json.jobId, $json.toEmail, $json.subject, $json.body] }}"
+          "queryReplacement": "={{ [JSON.stringify($('Parse Draft').all().map(function (i) { return i.json; }).filter(function (d) { return d.jobId; }).map(function (d) { return { job_id: d.jobId, to_email: d.toEmail, subject: d.subject, body: d.body }; }))] }}"
         }
       },
       "credentials": {
         "postgres": {
           "id": "uWUW0amy0juwNFZp",
           "name": "Job Search Postgres (Coolify)"
-        }
-      }
-    },
-    {
-      "id": "ec407fbb-a133-4f39-b265-a63be9d08b9a",
-      "name": "Prepare Approval Requests",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        5632,
-        420
-      ],
-      "parameters": {
-        "jsCode": "// One approval request per drafted application. Also builds the approval email (subject + HTML):\n// n8n puts the HTML in its own centred card (about 400px wide) and adds Decline / Approve buttons below it.\nconst ctx = $('Search Context').first().json;\nconst FONT = \"-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif\";\nconst C = { navy: '#0B1F3A', ink: '#13294B', soft: '#4A6584', glacier2: '#C9DDEC', mist: '#F3F8FC', lemon: '#F5E663' };\n\nfunction esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;'); }\nfunction safeUrl(u) { u = String(u || ''); return /^https?:\\/\\//i.test(u) ? u : ''; }\n// n8n wraps the message in white-space:pre-line, so the HTML must not contain line breaks of its own.\nfunction lines(s) { return esc(String(s || '').replace(/\\r/g, '')).replace(/\\n/g, '<br>'); }\n\nfunction approvalEmail(d) {\n  const url = safeUrl(d.jobUrl);\n  const score = Number(d.score) || 0;\n  const badge = '<td align=\"center\" valign=\"middle\" width=\"44\" height=\"28\" style=\"width:44px;height:28px;border-radius:14px;background:' +\n    (score >= 85 ? C.lemon : C.glacier2) + ';color:' + C.navy + ';font:700 14px/28px ' + FONT + ';\">' + score + '</td>';\n  return '<div style=\"text-align:left;color:' + C.ink + ';font:15px/1.5 ' + FONT + ';white-space:normal;\">' +\n    '<div style=\"font-size:15px;font-weight:600;color:' + C.navy + ';margin:0 0 14px;\">Job Search</div>' +\n    '<div style=\"font-size:22px;line-height:1.25;font-weight:700;color:' + C.navy + ';margin:0 0 14px;\">Send this application?</div>' +\n    '<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background:' + C.mist + ';border-radius:12px;\"><tr>' +\n    '<td width=\"60\" valign=\"top\" style=\"width:60px;padding:14px 0 14px 14px;\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>' + badge + '</tr></table></td>' +\n    '<td valign=\"top\" style=\"padding:12px 14px 14px 4px;font-family:' + FONT + ';\">' +\n    '<div style=\"font-size:16px;line-height:1.35;font-weight:700;color:' + C.navy + ';\">' + esc(d.jobTitle) + '</div>' +\n    '<div style=\"margin-top:2px;font-size:14px;color:' + C.soft + ';\">' + esc(d.company) + '</div>' +\n    (url ? '<div style=\"margin-top:8px;font-size:14px;\"><a href=\"' + esc(url) + '\" style=\"color:' + C.navy + ';font-weight:600;\">Open the job post</a></div>' : '') +\n    '</td></tr></table>' +\n    '<div style=\"margin:16px 0;font-size:15px;line-height:1.55;\">If you approve, this email goes to <strong style=\"color:' + C.navy + ';\">' + esc(d.toEmail) + '</strong> ' +\n    'from your name, with your CV attached. Replies come straight to you. If you decline, nothing is sent. This request stays open for 7 days.</div>' +\n    '<div style=\"background:' + C.mist + ';border-radius:12px;padding:14px 16px;\">' +\n    '<div style=\"font-size:13px;color:' + C.soft + ';\">Subject</div>' +\n    '<div style=\"font-size:15px;font-weight:600;color:' + C.navy + ';margin:0 0 10px;\">' + esc(d.subject) + '</div>' +\n    '<div style=\"font-size:14px;line-height:1.6;color:' + C.ink + ';\">' + lines(d.body) + '</div>' +\n    '</div></div>';\n}\n\nreturn $input.all().map(function (r, i) {\n  const draft = $('Parse Draft').itemMatching(i).json;\n  return { json: Object.assign({}, draft, {\n    applicationId: r.json.id,\n    cvKey: ctx.cvKey,\n    approverEmail: ctx.email,\n    candidateName: ctx.name,\n    approvalSubject: String('Approve your application: ' + draft.jobTitle + ' at ' + draft.company + ' (' + draft.score + ')').replace(/[\\r\\n]+/g, ' ').slice(0, 200),\n    approvalHtml: approvalEmail(draft)\n  }) };\n});\n"
-      }
-    },
-    {
-      "id": "132e2609-70ad-4d22-844f-dacbe0abb863",
-      "name": "Start Approval For Each Draft",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.4,
-      "position": [
-        5856,
-        420
-      ],
-      "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $workflow.id }}"
-        },
-        "workflowInputs": {
-          "mappingMode": "defineBelow",
-          "value": {}
-        },
-        "mode": "each",
-        "options": {
-          "waitForSubWorkflow": false
         }
       }
     },
@@ -561,189 +477,6 @@
       }
     },
     {
-      "id": "cf539d9e-fc0f-4050-929d-204592ab87d3",
-      "name": "Ask Me To Approve",
-      "webhookId": "16c79b6d-e3a4-46e3-93a3-a66657df8e06",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "position": [
-        496,
-        1312
-      ],
-      "parameters": {
-        "resource": "email",
-        "operation": "sendAndWait",
-        "fromEmail": "Job Search <sender@example.com>",
-        "toEmail": "={{ $json.approverEmail }}",
-        "subject": "={{ $json.approvalSubject }}",
-        "message": "={{ $json.approvalHtml }}",
-        "approvalOptions": {
-          "values": {
-            "approvalType": "double",
-            "approveLabel": "Approve and send"
-          }
-        },
-        "options": {
-          "limitWaitTime": {
-            "values": {
-              "resumeAmount": 7,
-              "resumeUnit": "days"
-            }
-          },
-          "appendAttribution": false
-        }
-      },
-      "credentials": {
-        "smtp": {
-          "id": "u3gr8Cs8u6ujf58Y",
-          "name": "Gmail SMTP (Job Search sender)"
-        }
-      }
-    },
-    {
-      "id": "659e7a56-7ff7-477a-9060-6e60ec9b57b1",
-      "name": "Approved?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        720,
-        1312
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 1
-          },
-          "conditions": [
-            {
-              "leftValue": "={{ $json.data?.approved === true }}",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "ec8d2680-9c3a-4fe9-9915-dae2bf1124ae",
-      "name": "Mark Approved",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.8,
-      "position": [
-        944,
-        1312
-      ],
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "UPDATE applications SET status = 'approved', updated_at = now() WHERE id = $1::uuid RETURNING id",
-        "options": {
-          "queryReplacement": "={{ $(\"When Run By This Workflow\").first().json.applicationId }}"
-        }
-      },
-      "credentials": {
-        "postgres": {
-          "id": "uWUW0amy0juwNFZp",
-          "name": "Job Search Postgres (Coolify)"
-        }
-      }
-    },
-    {
-      "id": "187c13c0-4a2d-444a-ab2e-0fed95422816",
-      "name": "Download CV For Attachment",
-      "type": "n8n-nodes-base.s3",
-      "typeVersion": 1,
-      "position": [
-        1168,
-        1312
-      ],
-      "parameters": {
-        "bucketName": "job-search-cvs",
-        "fileKey": "={{ $(\"When Run By This Workflow\").first().json.cvKey }}"
-      },
-      "credentials": {
-        "s3": {
-          "id": "lnLeFnsleOi7cQuE",
-          "name": "Cloudflare R2 (read-only)"
-        }
-      }
-    },
-    {
-      "id": "c544a513-3f84-4798-a2d9-1cc447a41501",
-      "name": "Name CV File",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1392,
-        1312
-      ],
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "const t = $('When Run By This Workflow').first().json;\nconst ext = String(t.cvKey || '').split('.').pop() || 'pdf';\nconst safe = String(t.candidateName || 'Candidate').replace(/[^A-Za-z0-9 .-]+/g, '').trim() || 'Candidate';\nif ($input.item.binary && $input.item.binary.data) {\n  $input.item.binary.data.fileName = safe + ' - CV.' + ext;\n}\nreturn $input.item;"
-      }
-    },
-    {
-      "id": "68bc94a9-ae63-4f1d-aa99-090fc241fe57",
-      "name": "Send Application",
-      "webhookId": "121485b4-1156-4dc6-a02b-5abe57124087",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "position": [
-        1616,
-        1312
-      ],
-      "parameters": {
-        "resource": "email",
-        "operation": "send",
-        "fromEmail": "={{ '\"' + (String($(\"When Run By This Workflow\").first().json.candidateName || '').replace(/[\"\\\\<>\\r\\n]/g, '').trim() || 'Job applicant') + '\" <sender@example.com>' }}",
-        "toEmail": "={{ $(\"When Run By This Workflow\").first().json.toEmail }}",
-        "subject": "={{ $(\"When Run By This Workflow\").first().json.subject }}",
-        "emailFormat": "text",
-        "text": "={{ $(\"When Run By This Workflow\").first().json.body }}",
-        "options": {
-          "appendAttribution": false,
-          "fileAttachments": "data",
-          "replyTo": "={{ $(\"When Run By This Workflow\").first().json.approverEmail }}"
-        }
-      },
-      "credentials": {
-        "smtp": {
-          "id": "u3gr8Cs8u6ujf58Y",
-          "name": "Gmail SMTP (Job Search sender)"
-        }
-      }
-    },
-    {
-      "id": "bbf04663-b3a7-426b-a3bf-41df2a542cd2",
-      "name": "Mark Sent",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.8,
-      "position": [
-        1840,
-        1312
-      ],
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "WITH a AS (\n  UPDATE applications SET status = 'sent', sent_at = now(), updated_at = now()\n  WHERE id = $1::uuid RETURNING job_id\n)\nUPDATE jobs SET status = 'applied', updated_at = now() WHERE id IN (SELECT job_id FROM a) RETURNING id",
-        "options": {
-          "queryReplacement": "={{ $(\"When Run By This Workflow\").first().json.applicationId }}"
-        }
-      },
-      "credentials": {
-        "postgres": {
-          "id": "uWUW0amy0juwNFZp",
-          "name": "Job Search Postgres (Coolify)"
-        }
-      }
-    },
-    {
       "id": "f194e93d-4bfe-44f3-84c2-5c0e9f1a9858",
       "name": "Sticky Note e372d8e6",
       "type": "n8n-nodes-base.stickyNote",
@@ -753,7 +486,7 @@
         1500
       ],
       "parameters": {
-        "content": "## How a search runs (about 10 seconds)\n1. The website saves the search and calls **job-search**; this answers at once.\n2. **Load Search Row** gets the search and what was read from its CV (`cv_profiles`, filled by the *Job Search: Read CV* workflow right after upload). If the CV isn't read yet, **Read CV Now** runs that workflow and waits.\n3. **Plan Search** asks Himalayas (live, all at once) and **Load Pool Jobs** reads the job pool (*Job Search: Job Pool* fills it every 3 hours from six boards and JSearch).\n4. **Pick Best Jobs** keeps titles from the list, at or next to the CV's level, open to the person's country (or the places they chose), up to 80, and **Score Job Fit (AI)** sends them to Claude Haiku on OpenRouter 4 at a time, all groups at once.\n5. Every scored job is saved; the results page and the email show 50 or more. Application drafts for 70 or more with an email address.\n\n**Daily 07:00 (Lagos):** each person's newest search runs again (only jobs it hasn't scored yet). The same trigger starts each approval email.",
+        "content": "## How a search runs (about 10 seconds)\n1. The website saves the search and calls **job-search**; this answers at once.\n2. **Load Search Row** gets the search and what was read from its CV (`cv_profiles`, filled by the *Job Search: Read CV* workflow right after upload). If the CV isn't read yet, **Read CV Now** runs that workflow and waits.\n3. **Plan Search** asks Himalayas (live, all at once) and **Load Pool Jobs** reads the job pool (*Job Search: Job Pool* fills it every 3 hours from six boards and JSearch).\n4. **Pick Best Jobs** keeps titles from the list, at or next to the CV's level, open to the person's country (or the places they chose), up to 80, and **Score Job Fit (AI)** sends them to Claude Haiku on OpenRouter 4 at a time, all groups at once.\n5. Every scored job is saved; the results page and the email show 50 or more.\n6. **Jobs To Draft**: for new jobs scored 50 or more whose ad gives an email address (up to 10), Claude writes the application email and it is saved in `applications`. The match email goes out after that, and it and the results page have **Apply by email**: it opens the email in the person's own Gmail, and they attach their CV and send it. Nothing is ever sent for them.\n\n**Daily 07:00 (Lagos):** each person's newest search runs again (only jobs it hasn't scored yet).",
         "color": 4
       }
     },
@@ -817,39 +550,6 @@
         "options": {
           "waitForSubWorkflow": true
         }
-      }
-    },
-    {
-      "id": "7ca7f784-f584-458c-bd58-877a37c1a31f",
-      "name": "Run A Search?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        224,
-        1184
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 1
-          },
-          "conditions": [
-            {
-              "id": "27f80c6b-2711-4b41-98bb-0d7689c63b49",
-              "leftValue": "={{ $json.action ?? '' }}",
-              "rightValue": "runSearch",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
       }
     },
     {
@@ -1248,6 +948,53 @@
           "name": "Job Search Postgres (Coolify)"
         }
       }
+    },
+    {
+      "id": "ea3deb01-b5c5-4a7d-9bb7-acd94e453ca6",
+      "name": "Jobs To Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4608,
+        420
+      ],
+      "parameters": {
+        "jsCode": "// Jobs to write an application email for: new in this run, shown to the person (50 or more), and whose ad\n// gives an email address to apply to. Nothing is sent from here: the results page and the match email open\n// each email in the person's own Gmail, and they attach their CV and send it themselves.\n// With none, one empty item lets the match email go out without waiting.\nconst PLAIN_EMAIL = /^[^\\s@<>()[\\]\\\\,;:\"'?&#%/]+@[^\\s@<>()[\\]\\\\,;:\"'?&#%/]+\\.[a-z]{2,}$/i;\nconst MAX = 10;\nconst jobs = [];\n$input.all().forEach(function (item, index) {\n  const j = item.json;\n  if (j.isNew && Number(j.score) >= 50 && PLAIN_EMAIL.test(String(j.applyEmail || '').trim())) jobs.push({ json: j, pairedItem: { item: index } });\n});\njobs.sort(function (a, b) { return b.json.score - a.json.score; });\nreturn jobs.length ? jobs.slice(0, MAX) : [{ json: {} }];\n"
+      }
+    },
+    {
+      "id": "18b2c7b2-96eb-4df0-90c5-61afb9655767",
+      "name": "Anything To Draft?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4832,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "e54649da-f40e-4bf9-9bed-78ef36848753",
+              "leftValue": "={{ !!$json.jobId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
     }
   ],
   "connections": {
@@ -1335,17 +1082,6 @@
         ]
       ]
     },
-    "New Jobs With Apply Email": {
-      "main": [
-        [
-          {
-            "node": "Draft Application Email (AI)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Draft Application Email (AI)": {
       "main": [
         [
@@ -1372,18 +1108,7 @@
       "main": [
         [
           {
-            "node": "Prepare Approval Requests",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Prepare Approval Requests": {
-      "main": [
-        [
-          {
-            "node": "Start Approval For Each Draft",
+            "node": "Build Digest Email",
             "type": "main",
             "index": 0
           }
@@ -1394,73 +1119,7 @@
       "main": [
         [
           {
-            "node": "Run A Search?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Ask Me To Approve": {
-      "main": [
-        [
-          {
-            "node": "Approved?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Approved?": {
-      "main": [
-        [
-          {
-            "node": "Mark Approved",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Mark Approved": {
-      "main": [
-        [
-          {
-            "node": "Download CV For Attachment",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Download CV For Attachment": {
-      "main": [
-        [
-          {
-            "node": "Name CV File",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Name CV File": {
-      "main": [
-        [
-          {
-            "node": "Send Application",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Send Application": {
-      "main": [
-        [
-          {
-            "node": "Mark Sent",
+            "node": "Search ID",
             "type": "main",
             "index": 0
           }
@@ -1473,24 +1132,6 @@
           {
             "node": "Draft Application Email (AI)",
             "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Run A Search?": {
-      "main": [
-        [
-          {
-            "node": "Search ID",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Ask Me To Approve",
-            "type": "main",
             "index": 0
           }
         ]
@@ -1719,12 +1360,36 @@
       "main": [
         [
           {
-            "node": "Build Digest Email",
+            "node": "Jobs To Draft",
             "type": "main",
             "index": 0
-          },
+          }
+        ]
+      ]
+    },
+    "Jobs To Draft": {
+      "main": [
+        [
           {
-            "node": "New Jobs With Apply Email",
+            "node": "Anything To Draft?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything To Draft?": {
+      "main": [
+        [
+          {
+            "node": "Draft Application Email (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Digest Email",
             "type": "main",
             "index": 0
           }

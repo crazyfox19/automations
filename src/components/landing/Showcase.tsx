@@ -31,20 +31,20 @@ function Muted({ children, lit }: { children: ReactNode; lit: boolean }) {
   return <p className={`text-[13px] leading-[1.45] ${lit ? "text-steel-deep" : "text-glacier-4"}`}>{children}</p>;
 }
 
-function ApprovalPanel({ lit }: PanelProps) {
+function ApplyPanel({ lit }: PanelProps) {
   return (
     <div className="flex flex-col gap-3">
-      <Title lit={lit}>Approve this application?</Title>
-      <Muted lit={lit}>Senior Software Engineer at Lumen Finance · 88</Muted>
+      <Title lit={lit}>Apply by email</Title>
+      <Muted lit={lit}>Data Analyst at Kora Capital · 86</Muted>
       <p className={`text-[15px] leading-normal ${lit ? "text-ink" : "text-glacier-4"}`}>
-        Reply Approve to send it with your CV attached, or Decline to drop it.
+        Opens Gmail with your application to careers@koracapital.com already written. Attach your CV, then send.
       </p>
-      <div className="flex gap-2 pt-1">
+      <div className="flex flex-wrap gap-2 pt-1">
         <span className={`rounded-full px-4 py-2 text-[13px] font-semibold ${lit ? "bg-lemon text-navy" : "bg-navy text-glacier-4"}`}>
-          Approve
+          Apply by email
         </span>
         <span className={`rounded-full px-4 py-2 text-[13px] font-semibold ${lit ? "bg-glacier text-navy" : "bg-navy text-glacier-4"}`}>
-          Decline
+          Use another email app
         </span>
       </div>
     </div>
@@ -110,7 +110,7 @@ function DraftPanel({ lit }: PanelProps) {
   return (
     <div className="flex flex-col gap-3">
       <Title lit={lit}>Draft: Application for Data Analyst</Title>
-      <Muted lit={lit}>To: careers@koracapital.com · CV attached</Muted>
+      <Muted lit={lit}>To: careers@koracapital.com · you attach your CV</Muted>
       <div className={`flex flex-col gap-2.5 text-[15px] leading-normal ${text}`}>
         <p>Hello Kora Capital team,</p>
         <p>
@@ -125,10 +125,10 @@ function DraftPanel({ lit }: PanelProps) {
 
 const PANELS = [
   {
-    tab: "Approval",
-    name: "Approval email",
-    body: "Before anything is sent, this lands in your inbox. Reply Approve to send the application with your CV, or Decline to drop it.",
-    Panel: ApprovalPanel,
+    tab: "Apply",
+    name: "Apply by email",
+    body: "When a role takes applications by email, one button opens the email in your Gmail, addressed and written. Attach your CV and press Send. Nothing is ever sent for you.",
+    Panel: ApplyPanel,
   },
   {
     tab: "Digest",

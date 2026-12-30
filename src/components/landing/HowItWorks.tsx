@@ -5,7 +5,7 @@ const STEPS = [
   { clause: "First, eight job boards are searched.", status: "New", field: "surface surface-plain bg-glacier-2" },
   { clause: "Then it\u2019s matched to your level.", status: "Checked", field: "surface surface-plain bg-glacier-3" },
   { clause: "Then it\u2019s scored against your CV.", status: "Scored", field: "surface surface-plain bg-glacier-4" },
-  { clause: "Last, a draft waits for your yes.", status: "Drafted", field: "surface surface-navy text-white" },
+  { clause: "Last, the application is written.", status: "Drafted", field: "surface surface-navy text-white" },
 ] as const;
 
 const CHECKS = ["Fits your level: senior", "Matches where you want to work", "Company site: lumenfinance.com", "Not a duplicate"];
@@ -46,12 +46,12 @@ function JobCard({ step }: { step: number }) {
       )}
       {step >= 3 && (
         <div className="flex flex-col gap-2.5 pt-1">
-          <p className="text-[13px] text-steel-deep">To: jobs@lumenfinance.com, CV attached</p>
+          <p className="text-[13px] text-steel-deep">To: jobs@lumenfinance.com · opens in your Gmail</p>
           <div className="flex gap-2">
             <span className="flex-1 rounded-full bg-lemon px-3.5 py-2 text-center text-[13px] font-semibold text-navy">
-              Approve and send
+              Apply by email
             </span>
-            <span className="rounded-full bg-glacier px-3.5 py-2 text-[13px] font-semibold text-navy">Decline</span>
+            <span className="rounded-full bg-glacier px-3.5 py-2 text-[13px] font-semibold text-navy">View job</span>
           </div>
         </div>
       )}

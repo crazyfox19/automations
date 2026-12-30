@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import { JOBS_MAX, JOBS_PAGE, MIN_SCORE } from "@/lib/validation";
 
-/** While a search runs, check every second; once it's finished, every 15 (job statuses still change). */
+/** While a search runs or its application emails are being written, check every second; after that, every 15. */
 const SEARCHING_MS = 1_000;
 const REFRESH_MS = 15_000;
 /** Runs take about 10 seconds. After 90, treat the search as finished even if n8n never marked it done. */
 const SEARCH_LIMIT_MS = 90_000;
+/** n8n writes the application emails just after it marks the search done; they take a few seconds. */
+const WRITING_LIMIT_MS = 60_000;
 /** Statuses n8n sets when a search has ended (see the Search model in prisma/schema.prisma). */
 const FINISHED = ["done", "failed", "no_cv_text"];
 
@@ -35,6 +37,18 @@ type Job = {
   url: string;
   source: string | null;
   status: string;
+  /** Where the job takes applications by email, if it does. */
+  applyEmail: string | null;
+  /** The application email n8n wrote from the CV, with links that open it ready to send. */
+  application: Application | null;
+};
+
+type Application = {
+  to: string;
+  subject: string;
+  body: string;
+  gmailUrl: string;
+  mailtoUrl: string;
 };
 
 type Payload = {
@@ -45,6 +59,7 @@ type Payload = {
     locations: string[];
     remoteOnly: boolean;
     createdAt: string;
+    updatedAt: string;
   };
   /** The top jobs only; `total` counts them all. */
   jobs: Job[];
@@ -81,6 +96,13 @@ function isSearching(data: Payload) {
   return Date.parse(data.fetchedAt) - Date.parse(data.search.createdAt) < SEARCH_LIMIT_MS;
 }
 
+/** The search has just finished and some of its application emails aren't written yet. */
+function isWriting(data: Payload) {
+  if (data.search.status !== "done") return false;
+  if (Date.parse(data.fetchedAt) - Date.parse(data.search.updatedAt) >= WRITING_LIMIT_MS) return false;
+  return data.jobs.some((job) => job.applyEmail && !job.application);
+}
+
 export function ResultsBoard({ searchId }: { searchId: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
@@ -106,7 +128,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
       const data: Payload = await res.json();
       if (request !== latest.current) return;
       lastGood.current = data;
-      searching.current = isSearching(data);
+      searching.current = isSearching(data) || isWriting(data);
       setState({ kind: "ready", data });
     } catch {
       if (request === latest.current) setState({ kind: "error", last: lastGood.current });
@@ -133,7 +155,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   }, [loadingMore]);
 
   useEffect(() => {
-    // Load now, then again every second while the search runs and every 15 after, while the tab is visible.
+    // Load now, then every second while the search runs (or its emails are written) and every 15 after, while the tab is visible.
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Only the newest chain of checks schedules the next one, so hiding and showing the tab never doubles them.
     let chain = 0;
@@ -171,7 +193,8 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   const total = data?.total ?? 0;
   const shown = data?.jobs.length ?? 0;
   const running = data ? isSearching(data) : false;
-  const every = running ? "second" : "15 seconds";
+  const writing = data ? isWriting(data) : false;
+  const every = running || writing ? "second" : "15 seconds";
   const status = data?.search.status;
   const ended = status === "failed" || status === "no_cv_text";
 
@@ -228,7 +251,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
       {data && total === 0 && !ended &&
         (running ? <EmptyState search={data.search} /> : <NoMatches search={data.search} />)}
 
-      {data && shown > 0 && <JobList jobs={data.jobs} />}
+      {data && shown > 0 && <JobList jobs={data.jobs} writing={writing} />}
 
       {data && shown > 0 && shown < total && (
         <MoreJobs shown={shown} total={total} loading={loadingMore} onShowMore={() => showMore(shown)} />
@@ -341,7 +364,7 @@ function EmptyState({ search }: { search: Payload["search"] }) {
   );
 }
 
-function JobList({ jobs }: { jobs: Job[] }) {
+function JobList({ jobs, writing }: { jobs: Job[]; writing: boolean }) {
   return (
     <>
       {/* Phones: stacked cards */}
@@ -359,7 +382,7 @@ function JobList({ jobs }: { jobs: Job[] }) {
             </div>
             {job.reason && <p className="mt-3 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{job.reason}</p>}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <StatusPill status={job.status} />
+              <StatusPill status={job.application ? "drafted" : job.status} />
               <a
                 href={job.url}
                 target="_blank"
@@ -370,6 +393,11 @@ function JobList({ jobs }: { jobs: Job[] }) {
                 View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
               </a>
             </div>
+            {job.applyEmail && (
+              <div className="mt-4">
+                <ApplyByEmail job={job} writing={writing} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -390,35 +418,140 @@ function JobList({ jobs }: { jobs: Job[] }) {
           </thead>
           <tbody>
             {jobs.map((job, index) => (
-              <tr key={job.id} className="border-t border-steel/50 align-top">
-                <td className="px-5 py-4">
-                  <span className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</span>
-                  {job.reason && <p className="mt-1 max-w-md text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">{job.reason}</p>}
-                </td>
-                <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">
-                  {job.company}
-                  <Source source={job.source} />
-                </td>
-                <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.location ?? "—"}</td>
-                <td className="px-5 py-4"><ScoreBadge score={job.score} /></td>
-                <td className="px-5 py-4"><StatusPill status={job.status} /></td>
-                <td className="px-5 py-4 text-right">
-                  <a
-                    href={job.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-job-link={index}
-                    className={`inline-flex rounded-full bg-lemon px-4 py-2 text-sm font-semibold whitespace-nowrap text-navy hover:bg-lemon-dark ${focusRing}`}
-                  >
-                    View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
-                  </a>
-                </td>
-              </tr>
+              <Fragment key={job.id}>
+                <tr className="border-t border-steel/50 align-top">
+                  <td className="px-5 py-4">
+                    <span className="font-semibold text-navy [overflow-wrap:anywhere]">{job.title}</span>
+                    {job.reason && <p className="mt-1 max-w-md text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">{job.reason}</p>}
+                  </td>
+                  <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">
+                    {job.company}
+                    <Source source={job.source} />
+                  </td>
+                  <td className="px-5 py-4 text-ink [overflow-wrap:anywhere]">{job.location ?? "—"}</td>
+                  <td className="px-5 py-4"><ScoreBadge score={job.score} /></td>
+                  <td className="px-5 py-4"><StatusPill status={job.application ? "drafted" : job.status} /></td>
+                  <td className="px-5 py-4 text-right">
+                    <a
+                      href={job.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-job-link={index}
+                      className={`inline-flex rounded-full bg-lemon px-4 py-2 text-sm font-semibold whitespace-nowrap text-navy hover:bg-lemon-dark ${focusRing}`}
+                    >
+                      View job<span className="sr-only">: {job.title} at {job.company} (opens in new tab)</span>
+                    </a>
+                  </td>
+                </tr>
+                {job.applyEmail && (
+                  <tr>
+                    <td colSpan={6} className="px-5 pb-5">
+                      <ApplyByEmail job={job} writing={writing} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
     </>
+  );
+}
+
+/**
+ * For a job that takes applications by email: the email n8n wrote, opened in Gmail or the device's email app with
+ * the address, subject and message filled in. Links can't attach files, so the person adds their CV.
+ */
+function ApplyByEmail({ job, writing }: { job: Job; writing: boolean }) {
+  if (job.application) return <EmailDraft job={job} application={job.application} />;
+  return (
+    <p className="text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">
+      {writing ? (
+        "Writing your application email…"
+      ) : (
+        <>
+          This company takes applications by email at{" "}
+          <a href={`mailto:${job.applyEmail}`} className={`font-medium text-navy underline underline-offset-2 ${focusRing}`}>
+            {job.applyEmail}
+          </a>
+          .
+        </>
+      )}
+    </p>
+  );
+}
+
+function EmailDraft({ job, application }: { job: Job; application: Application }) {
+  const [copied, setCopied] = useState<"" | "done" | "failed">("");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(application.body);
+      setCopied("done");
+    } catch {
+      setCopied("failed");
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(""), 4_000);
+  };
+
+  return (
+    <div className="rounded-xl bg-mist p-4">
+      <p className="max-w-3xl text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">
+        This company takes applications by email. We wrote yours from your CV, to{" "}
+        <strong className="font-semibold text-navy">{application.to}</strong>. Open it, attach your CV, then send.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <a
+          href={application.gmailUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`inline-flex rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-2 ${focusRing}`}
+        >
+          Apply by email<span className="sr-only">: opens Gmail with your application to {job.company} (new tab)</span>
+        </a>
+        <a
+          href={application.mailtoUrl}
+          className={`inline-flex rounded-full border border-navy bg-white px-4 py-2 text-sm font-medium text-navy hover:bg-glacier ${focusRing}`}
+        >
+          Use another email app
+        </a>
+        <button
+          type="button"
+          onClick={copy}
+          className={`rounded-full px-2 py-2 text-sm font-medium text-navy underline-offset-4 hover:underline ${focusRing}`}
+        >
+          Copy message
+        </button>
+        <span aria-live="polite" className="text-sm text-steel-deep">
+          {copied === "done" ? "Copied" : copied === "failed" ? "Couldn’t copy. Open “Read the email” instead." : ""}
+        </span>
+      </div>
+      <details className="group mt-3">
+        <summary
+          className={`inline-flex cursor-pointer list-none items-center gap-1 rounded py-1 text-sm font-medium text-navy [&::-webkit-details-marker]:hidden ${focusRing}`}
+        >
+          <svg
+            aria-hidden
+            viewBox="0 0 16 16"
+            className="size-4 transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none"
+          >
+            <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Read the email
+        </summary>
+        <div className="mt-2 max-w-3xl rounded-lg bg-white p-4 text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">
+          <p className="text-steel-deep">To: {application.to}</p>
+          <p className="text-steel-deep">
+            Subject: <span className="text-ink">{application.subject}</span>
+          </p>
+          <p className="mt-3 whitespace-pre-line">{application.body}</p>
+        </div>
+      </details>
+    </div>
   );
 }
 
