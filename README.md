@@ -1,6 +1,6 @@
 # Job Search
 
-A landing page that takes a CV and role preferences, stores the CV in Cloudflare R2, saves the search in Postgres and hands it to an n8n workflow. The workflow finds, verifies and scores remote jobs and writes them back to Postgres. `/results/[searchId]` shows them and refreshes every 15 seconds.
+A landing page that takes a CV and role preferences, stores the CV in Cloudflare R2, saves the search in Postgres and hands it to n8n. n8n reads the CV, picks jobs that fit its level and the chosen places from eight job boards, scores them with an AI model and writes them back to Postgres, usually within 10 seconds. `/results/[searchId]` shows the jobs scoring 50 or more.
 
 Stack: Next.js 16 (App Router), Tailwind 4, Prisma 7 with `@prisma/adapter-pg`, AWS SDK v3 against R2, zod.
 
@@ -20,14 +20,15 @@ npm run dev                 # http://localhost:3000
 | `R2_ACCOUNT_ID` | Cloudflare account ID (the R2 endpoint is `https://<id>.r2.cloudflarestorage.com`). |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | An R2 API token with Object Read & Write on the bucket. |
 | `R2_BUCKET` | Bucket that stores the CVs (keys look like `cvs/<uuid>.pdf`). |
-| `N8N_WEBHOOK_URL` | Production URL of the workflow's **Landing Page Webhook** node. |
+| `N8N_WEBHOOK_URL` | Production URL of the main workflow's webhook, `<n8n URL>/webhook/job-search`. The CV reader's webhook is found from it (`…/webhook/cv-read`). |
 
 ## How a search flows
 
-1. The browser checks the file (PDF or DOCX, 5 MB at most, real magic bytes) and asks `POST /api/upload-url` for a presigned PUT URL.
-2. The browser uploads the CV straight to R2, so the file never passes through the app server.
-3. `POST /api/search` checks the object in R2 again (size, type, first bytes), inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
-4. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=50` every 15 seconds. It returns the top jobs by score and the `total`; "Show more" raises the limit by 50, up to 1,000.
+1. As soon as a CV is picked, the browser checks the file (PDF or DOCX, 5 MB at most, real magic bytes), asks `POST /api/upload-url` for a presigned PUT URL and uploads the CV straight to R2, so the file never passes through the app server.
+2. Once uploaded, `POST /api/cv-read` checks the object in R2 (size, type, first bytes) and asks n8n to read it. n8n stores the text, level, years, country and up to 3 fitting job titles in `cv_profiles`, so the search doesn't wait for it later.
+3. Job titles are chosen from the list in `src/lib/job-titles.json` (101 titles in 17 groups); the server accepts no others.
+4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
+5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every 1.5 seconds while the search runs and every 15 seconds after. It returns the top jobs scoring 50 or more and their `total`; "Show more" raises the limit by 40, up to 1,000.
 
 ## R2 bucket CORS
 
@@ -48,25 +49,30 @@ The browser uploads directly to R2, so the bucket needs a CORS rule (R2 → buck
 
 Tables and columns are snake_case and are shared with n8n, so keep them in step with `prisma/schema.prisma`:
 
-- `searches`: id, name, email, cv_key, roles[] (free job titles), locations[] (countries or cities; empty means anywhere), remote_only (default false), status (pending, sent or failed), created_at, updated_at
-- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, posted_at, status (new or applied), created_at, updated_at
+- `searches`: id, name, email, cv_key, roles[] (titles from the list; older searches have free text), extra_roles[] (titles n8n added from the CV), locations[] and places (chosen places; empty means anywhere), remote_only (default false), daily_emails, status (pending, sent, failed, done or no_cv_text), created_at, updated_at
+- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, posted_at, status (new or applied), created_at, updated_at. Jobs scoring under 50 are kept but not shown or emailed.
+- `cv_profiles`: cv_key, status (reading, ready or failed), cv_text, level, years, country, roles[], written by n8n
+- `job_pool`: jobs collected from the job boards every 3 hours by n8n, searched by title words
 - `applications`: id, job_id → jobs, status (drafted, approved or sent), to_email, subject, body, sent_at, created_at, updated_at
 
 To deploy the schema to a hosted database, run `npm run db:deploy` with `DATABASE_URL` pointing at it. Only migrations are applied; no data is changed.
 
 n8n upserts jobs with `ON CONFLICT (search_id, url)`. Two people's searches can find the same job; each keeps its own row.
 
-Every day at 07:00 (Lagos time) the workflow loads each person's newest search (one per email) and runs them one after another.
+Every day at 07:00 (Lagos time) the workflow loads each person's newest search (one per email, unless they turned daily emails off) and runs them one after another.
 
 ## Hosting
 
 The app runs on the self-hosted Coolify server as **job-search** (project `job-search`), built from `main` of this repository with Nixpacks on Node 22, at https://job-search.13.140.216.48.sslip.io. Its environment variables are the six in the table above, set in Coolify. Push to `main`, then redeploy in Coolify.
 
-## n8n workflow
+## n8n workflows
 
-The workflow is **Job Search + Applications** on the self-hosted n8n (Coolify). A copy is in `n8n/job-search-workflow-coolify.json`. Before its first run:
+Three workflows run on the self-hosted n8n (Coolify). Copies are in `n8n/` (the sender address is replaced with `sender@example.com`):
 
-1. Credentials already set on the Coolify n8n: **Job Search Postgres (Coolify)**, **OPENROUTER_API_KEY** (the scoring and drafting models go through OpenRouter) and **Cloudflare R2 (read-only)**. Still needed:
-   - **RapidAPI (JSearch)**: Header Auth on **Fetch JSearch**, with the header `X-RapidAPI-Key` set to your key.
-   - **Gmail** on **Send Digest Email**, **Ask Me To Approve** and **Send Application**.
-2. Publish the workflow. `N8N_WEBHOOK_URL` is its production webhook, `<n8n URL>/webhook/job-search`. Until the workflow is published, new searches are saved but marked failed.
+| Workflow | File | What it does |
+| --- | --- | --- |
+| **Job Search + Applications** | `job-search-workflow-coolify.json` | Webhook `job-search` and the 07:00 run: loads the search and its CV profile, searches Himalayas live and `job_pool`, keeps jobs that fit the titles, level and places, scores the best 64 (40 for the 07:00 run) through OpenRouter, saves them, emails the match digest and drafts applications for approval. |
+| **Job Search: Read CV** | `job-search-read-cv-workflow.json` | Webhook `cv-read` (and called by the main workflow when needed): reads the CV text from R2 and stores its profile in `cv_profiles`. |
+| **Job Search: Job Pool** | `job-search-job-pool-workflow.json` | Every 3 hours: fills `job_pool` from We Work Remotely, RemoteOK, Arbeitnow, Remotive, Jobicy, Working Nomads and, once a day, JSearch. |
+
+Credentials on the Coolify n8n: **Job Search Postgres (Coolify)**, **OPENROUTER_API_KEY** (scoring, CV reading and drafting go through OpenRouter), **Cloudflare R2 (read-only)**, **RapidAPI (JSearch)** (Header Auth, `X-RapidAPI-Key`) and **Gmail SMTP (Job Search sender)**. Until the main workflow is published, new searches are saved but marked failed.
