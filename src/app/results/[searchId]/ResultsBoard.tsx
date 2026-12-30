@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import { JOBS_MAX, JOBS_PAGE, MIN_SCORE } from "@/lib/validation";
 
-/** While a search runs, check every 1.5 seconds; once it's finished, every 15 (job statuses still change). */
-const SEARCHING_MS = 1_500;
+/** While a search runs, check every second; once it's finished, every 15 (job statuses still change). */
+const SEARCHING_MS = 1_000;
 const REFRESH_MS = 15_000;
 /** Runs take about 10 seconds. After 90, treat the search as finished even if n8n never marked it done. */
 const SEARCH_LIMIT_MS = 90_000;
@@ -133,7 +133,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   }, [loadingMore]);
 
   useEffect(() => {
-    // Load now, then again every 1.5 seconds while the search runs and every 15 after, while the tab is visible.
+    // Load now, then again every second while the search runs and every 15 after, while the tab is visible.
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Only the newest chain of checks schedules the next one, so hiding and showing the tab never doubles them.
     let chain = 0;
@@ -171,7 +171,7 @@ export function ResultsBoard({ searchId }: { searchId: string }) {
   const total = data?.total ?? 0;
   const shown = data?.jobs.length ?? 0;
   const running = data ? isSearching(data) : false;
-  const every = running ? "1.5 seconds" : "15 seconds";
+  const every = running ? "second" : "15 seconds";
   const status = data?.search.status;
   const ended = status === "failed" || status === "no_cv_text";
 

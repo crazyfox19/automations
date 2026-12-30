@@ -28,7 +28,7 @@ npm run dev                 # http://localhost:3000
 2. Once uploaded, `POST /api/cv-read` checks the object in R2 (size, type, first bytes) and asks n8n to read it. n8n stores the text, level, years, country and up to 3 fitting job titles in `cv_profiles`, so the search doesn't wait for it later.
 3. Job titles are chosen from the list in `src/lib/job-titles.json` (101 titles in 17 groups); the server accepts no others.
 4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
-5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every 1.5 seconds while the search runs and every 15 seconds after. It returns the top jobs scoring 50 or more and their `total`; "Show more" raises the limit by 40, up to 1,000.
+5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every second while the search runs and every 15 seconds after. It returns the top jobs scoring 50 or more and their `total`; "Show more" raises the limit by 40, up to 1,000.
 
 ## R2 bucket CORS
 
