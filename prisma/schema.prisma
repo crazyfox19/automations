@@ -25,6 +25,11 @@ model User {
   email         String   @unique
   emailVerified Boolean  @default(false) @map("email_verified")
   image         String?
+  // The CV saved on the account ("Save this CV to my account"): its R2 key, file name, size in bytes and when.
+  cvKey         String?   @map("cv_key")
+  cvName        String?   @map("cv_name")
+  cvSize        Int?      @map("cv_size")
+  cvSavedAt     DateTime? @map("cv_saved_at") @db.Timestamptz(6)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

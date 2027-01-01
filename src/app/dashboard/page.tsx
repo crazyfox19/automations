@@ -1,0 +1,162 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { Footer } from "@/components/Footer";
+import { PageHeader } from "@/components/PageHeader";
+import { cvStillThere, savedCv } from "@/lib/account-cv";
+import { dayAndTime, shortDate } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { searchQuota } from "@/lib/limits";
+import { getAccount, type Account } from "@/lib/session";
+import { MIN_SCORE } from "@/lib/validation";
+import { DailyEmail } from "./DailyEmail";
+import { LeftToday } from "./LeftToday";
+import { PastSearches, type PastSearch } from "./PastSearches";
+import { YourCv, type CvFacts } from "./YourCv";
+
+export const metadata: Metadata = {
+  title: "Your dashboard · Job Search",
+  robots: { index: false },
+};
+
+/** Enough for months of searches; the newest ones matter. */
+const MAX_LISTED = 50;
+/** Runs take about 10 seconds; one still going after this has stopped (same as the results page). */
+const SEARCH_LIMIT_MS = 90_000;
+/** Reading a CV takes a few seconds; after this it didn't happen, and the next search reads it. */
+const READ_LIMIT_MS = 60_000;
+
+const LEVELS: Record<string, string> = { entry: "Entry-level", mid: "Mid-level", senior: "Senior", lead: "Lead" };
+const countries = new Intl.DisplayNames("en", { type: "region" });
+
+function countryName(code: string | null) {
+  if (!code) return null;
+  try {
+    return countries.of(code) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadSearches(account: Account) {
+  const [searches, total] = await Promise.all([
+    db().search.findMany({
+      where: { userId: account.id },
+      orderBy: { createdAt: "desc" },
+      take: MAX_LISTED,
+      select: {
+        id: true,
+        roles: true,
+        extraRoles: true,
+        locations: true,
+        remoteOnly: true,
+        dailyEmails: true,
+        status: true,
+        createdAt: true,
+        cvKey: true,
+      },
+    }),
+    db().search.count({ where: { userId: account.id } }),
+  ]);
+  const scores = await db().job.groupBy({
+    by: ["searchId"],
+    where: { searchId: { in: searches.map((s) => s.id) }, score: { gte: MIN_SCORE } },
+    _count: true,
+    _max: { score: true },
+  });
+  const byId = new Map(scores.map((s) => [s.searchId, s]));
+  const now = new Date();
+  const rows: PastSearch[] = searches.map((s, i) => {
+    const found = byId.get(s.id);
+    const unfinished = ["pending", "sent"].includes(s.status);
+    const running = unfinished && now.getTime() - s.createdAt.getTime() < SEARCH_LIMIT_MS;
+    return {
+      id: s.id,
+      ...dayAndTime(s.createdAt, now),
+      roles: s.roles,
+      extraRoles: s.extraRoles,
+      places: s.locations,
+      remoteOnly: s.remoteOnly,
+      emailsDaily: i === 0 && s.dailyEmails,
+      matches: found?._count ?? 0,
+      best: found?._max.score ?? null,
+      state: running ? "running" : (unfinished && !found) || ["failed", "no_cv_text"].includes(s.status) ? "failed" : "done",
+    };
+  });
+  return { rows, total, newest: searches[0] ?? null };
+}
+
+/** What was read from the saved CV, in words. */
+async function cvFacts(userId: string): Promise<CvFacts> {
+  const user = await db().user.findUnique({ where: { id: userId }, select: { cvKey: true, cvSavedAt: true } });
+  const profile = user?.cvKey ? await db().cvProfile.findUnique({ where: { cvKey: user.cvKey } }) : null;
+  if (!profile || profile.status === "reading") {
+    const waited = Date.now() - (user?.cvSavedAt?.getTime() ?? 0);
+    return { status: waited < READ_LIMIT_MS ? "reading" : "unread", read: "", titles: [] };
+  }
+  if (profile.status === "failed") return { status: "failed", read: "", titles: [] };
+  const country = countryName(profile.country);
+  const read = [
+    profile.level && LEVELS[profile.level],
+    profile.years !== null && `${profile.years} ${profile.years === 1 ? "year" : "years"}`,
+    country && `lives in ${country}`,
+  ];
+  return { status: "ready", read: read.filter(Boolean).join(" · "), titles: profile.roles };
+}
+
+async function Dashboard() {
+  const account = await getAccount();
+  if (!account) redirect("/sign-in");
+
+  const [{ rows, total, newest }, cv, facts, searches] = await Promise.all([
+    loadSearches(account),
+    savedCv(account.id),
+    cvFacts(account.id),
+    searchQuota(account),
+  ]);
+  const needsCv = newest !== null && !newest.dailyEmails && !(await cvStillThere(newest.cvKey));
+
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:items-start lg:gap-8">
+      <div className="contents lg:flex lg:flex-col lg:gap-5">
+        <div className="order-4 lg:order-none">
+          <PastSearches searches={rows} total={total} />
+        </div>
+        {newest && (
+          <div className="order-3 lg:order-none">
+            <DailyEmail key={`${newest.id} ${needsCv}`} on={newest.dailyEmails} needsCv={needsCv} email={account.email} />
+          </div>
+        )}
+      </div>
+      <div className="contents lg:flex lg:flex-col lg:gap-6">
+        <div className="order-2">
+          <YourCv
+            cv={cv && { name: cv.name, size: cv.size, savedOn: shortDate(cv.savedAt), savedAt: cv.savedAt.toISOString() }}
+            facts={facts}
+          />
+        </div>
+        {searches && (
+          <div className="order-1 lg:order-3">
+            <LeftToday searches={searches} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <>
+      <PageHeader title="Your dashboard" intro="Your past searches, the CV you saved, and what’s left today." />
+      <main className="flex-1 bg-glacier">
+        <div className="mx-auto max-w-[90rem] px-4 pt-6 pb-16 sm:px-8 sm:pt-12 sm:pb-24">
+          <Suspense fallback={<p role="status" className="text-ink">Loading your dashboard…</p>}>
+            <Dashboard />
+          </Suspense>
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

@@ -5,12 +5,12 @@ import { HowItWorks } from "@/components/landing/HowItWorks";
 import { SearchSection } from "@/components/landing/SearchSection";
 import { Showcase } from "@/components/landing/Showcase";
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <>
       <main>
         <Hero />
-        <SearchSection />
+        <SearchSection searchParams={searchParams} />
         <HowItWorks />
         <Showcase />
         <Faq />

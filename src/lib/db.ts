@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -15,4 +15,11 @@ function createClient() {
  */
 export function db() {
   return (globalForPrisma.prisma ??= createClient());
+}
+
+export type Tx = Prisma.TransactionClient;
+
+/** Holds the person's row until the transaction ends, so requests sent at the same time are counted one by one. */
+export async function lockUser(tx: Tx, userId: string) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
 }

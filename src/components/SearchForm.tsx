@@ -8,9 +8,10 @@ import { GoogleButton } from "@/components/GoogleButton";
 import { Meter } from "@/components/Meter";
 import { useTimeLeft } from "@/components/useTimeLeft";
 import { BOARDS } from "@/components/landing/shared";
+import { SignedOutError, checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
 import { JOB_TITLE_GROUPS, JOB_TITLES } from "@/lib/job-titles";
 import type { Quota } from "@/lib/limits";
-import { MAX_CV_BYTES, MAX_LOCATIONS, MAX_ROLES, cvTypeFromName, sniffCvType, type CvMime } from "@/lib/validation";
+import { MAX_LOCATIONS, MAX_ROLES, type CvMime } from "@/lib/validation";
 
 type Stage = "idle" | "uploading" | "starting";
 type PickedPlace = { id: string; label: string };
@@ -36,38 +37,8 @@ const chipOff = "border border-steel bg-white text-ink hover:border-navy";
 /** Characters kept at the end of a long file name, so "…FINAL_v3 (1).pdf" stays readable. */
 const TAIL = 14;
 
-function formatSize(bytes: number) {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
 function clean(text: string) {
   return text.trim().replace(/\s+/g, " ");
-}
-
-/** Checks extension, size and the file's first bytes before anything is uploaded. */
-async function checkCv(file: File): Promise<{ type: CvMime } | { error: string }> {
-  const type = cvTypeFromName(file.name);
-  if (!type) return { error: "Choose a PDF or DOCX file." };
-  if (file.size === 0) return { error: "That file is empty." };
-  if (file.size > MAX_CV_BYTES)
-    return {
-      error: `That file is ${formatSize(file.size)}. The limit is 5 MB.`,
-    };
-  const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-  if (sniffCvType(head) !== type) return { error: "That file is not a valid PDF or DOCX." };
-  return { type };
-}
-
-function uploadToR2(url: string, file: File, type: string, onProgress: (pct: number) => void) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Type", type);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`R2 ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error("network"));
-    xhr.send(file);
-  });
 }
 
 function Check() {
@@ -499,6 +470,9 @@ function LimitReached({ quota, latest, onReset }: { quota: Quota; latest: Latest
   );
 }
 
+/** What "Search again" fills in. */
+export type Prefill = { id: string; roles: string[]; places: PickedPlace[]; remoteOnly: boolean };
+
 type Latest = { id: string; dailyEmails: boolean } | null;
 type Props = {
   /** Null locks the form behind "Sign in to search". */
@@ -507,11 +481,14 @@ type Props = {
   quota?: Quota | null;
   /** The person's newest search. */
   latest?: Latest;
+  /** The CV saved on the account, used unless another file is picked. */
+  saved?: { name: string; savedOn: string } | null;
+  prefill?: Prefill | null;
   /** The session isn't known yet: the form is locked, without asking anyone to sign in. */
   loading?: boolean;
 };
 
-export function SearchForm({ account, quota = null, latest = null, loading = false }: Props) {
+export function SearchForm({ account, quota = null, latest = null, saved = null, prefill = null, loading = false }: Props) {
   const router = useRouter();
   const ids = {
     name: useId(),
@@ -519,6 +496,7 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
     emailHint: useId(),
     cv: useId(),
     error: useId(),
+    saveHint: useId(),
     remote: useId(),
     remoteHint: useId(),
     titles: useId(),
@@ -531,9 +509,10 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
   const [fileError, setFileError] = useState<string | null>(null);
   const [upload, setUpload] = useState<UploadState | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [roles, setRoles] = useState<string[]>([]);
-  const [places, setPlaces] = useState<PickedPlace[]>([]);
-  const [remoteOnly, setRemoteOnly] = useState(false);
+  const [roles, setRoles] = useState<string[]>(prefill?.roles ?? []);
+  const [places, setPlaces] = useState<PickedPlace[]>(prefill?.places ?? []);
+  const [remoteOnly, setRemoteOnly] = useState(prefill?.remoteOnly ?? false);
+  const [saveCv, setSaveCv] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -546,12 +525,20 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
   // Next keeps this page, hidden, while the results page is open. Coming back finds the form ready, not still
   // "Starting search…", and asks the server again how many searches are left.
   const wasHidden = useRef(false);
+  const sent = useRef(false);
   useEffect(() => {
     if (wasHidden.current) refresh();
     wasHidden.current = false;
     return () => {
       wasHidden.current = true;
       setStage("idle");
+      // A file picked for the last search isn't reused for the next one; a saved CV is offered from the account.
+      if (!sent.current) return;
+      sent.current = false;
+      uploadJob.current = null;
+      setUpload(null);
+      setSaveCv(false);
+      setFile(null);
     };
   }, [refresh]);
 
@@ -562,6 +549,7 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
   function clearFile(message: string | null) {
     uploadJob.current = null;
     setUpload(null);
+    setSaveCv(false);
     setFile(null);
     setFileError(message);
     if (fileInput.current) fileInput.current.value = "";
@@ -577,27 +565,13 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
     uploadJob.current = job;
     setUpload({ status: "uploading", progress: 0 });
 
-    job.key = (async () => {
-      const signRes = await fetch("/api/upload-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: picked.file.name,
-          contentType: picked.type,
-          size: picked.file.size,
-        }),
-      });
-      const sign = await signRes.json().catch(() => ({}));
+    job.key = uploadCv(picked.file, picked.type, (pct) => {
+      if (current()) setUpload({ status: "uploading", progress: pct });
+    }).catch((err) => {
       // The session ended: the new page data shows "Sign in to search".
-      if (signRes.status === 401) refresh();
-      if (!signRes.ok) throw new Error(sign.error ?? "Your CV could not be uploaded. Try again.");
-      await uploadToR2(sign.uploadUrl, picked.file, picked.type, (pct) => {
-        if (current()) setUpload({ status: "uploading", progress: pct });
-      }).catch(() => {
-        throw new Error("Your CV could not be uploaded. Check your connection and try again.");
-      });
-      return sign.key as string;
-    })();
+      if (err instanceof SignedOutError) refresh();
+      throw err;
+    });
 
     job.key.then(
       async (cvKey) => {
@@ -660,19 +634,26 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
     const form = new FormData(e.currentTarget);
     const name = String(form.get("name") ?? "").trim();
 
-    if (!file) return setError(fileError ?? "Add your CV (PDF or DOCX, up to 5 MB).");
+    if (fileError && saved) {
+      // The file they picked was refused: don't search with the saved one unless they mean to.
+      setFileError(null);
+      return setError(`${fileError} Pick another file, or press Search jobs again to use ${saved.name}.`);
+    }
+    if (!file && !saved) return setError(fileError ?? "Add your CV (PDF or DOCX, up to 5 MB).");
     if (roles.length === 0) return setError("Choose at least one job title from the list.");
 
     try {
-      setStage("uploading");
-      // Usually the upload finished while the form was being filled in. If it failed, try once more now.
-      let job = uploadJob.current?.file === file.file ? uploadJob.current : startUpload(file);
-      let cvKey: string;
-      try {
-        cvKey = await job.key;
-      } catch {
-        job = startUpload(file);
-        cvKey = await job.key;
+      let cvKey: string | undefined;
+      if (file) {
+        setStage("uploading");
+        // Usually the upload finished while the form was being filled in. If it failed, try once more now.
+        let job = uploadJob.current?.file === file.file ? uploadJob.current : startUpload(file);
+        try {
+          cvKey = await job.key;
+        } catch {
+          job = startUpload(file);
+          cvKey = await job.key;
+        }
       }
 
       setStage("starting");
@@ -681,7 +662,8 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          cvKey,
+          // Without a key the server uses the saved CV.
+          ...(file && { cvKey, cvName: file.file.name, saveCv }),
           roles,
           places: places.map((p) => p.id),
           remoteOnly,
@@ -694,7 +676,13 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
         return;
       }
       if (res.status === 401) refresh();
+      // The CV is gone or unusable: that upload can't be sent again, and the saved one may have changed.
+      if (data.badCv) {
+        clearFile(null);
+        refresh();
+      }
       if (!res.ok) throw new Error(data.error ?? "The search could not start.");
+      sent.current = true;
       router.push(`/results/${data.searchId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -702,7 +690,10 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
     }
   }
 
-  const fileExt = file ? (file.type === "application/pdf" ? "PDF" : "DOCX") : "CV";
+  const fileExt = file
+    ? file.type === "application/pdf" ? "PDF" : "DOCX"
+    : saved ? (saved.name.toLowerCase().endsWith(".docx") ? "DOCX" : "PDF") : "CV";
+  const cvTitle = file?.file.name ?? saved?.name;
 
   return (
     <div className="flex flex-col gap-[22px] rounded-2xl border border-steel bg-white p-5 shadow-soft sm:gap-7 sm:p-10">
@@ -717,217 +708,256 @@ export function SearchForm({ account, quota = null, latest = null, loading = fal
           </div>
         </div>
       )}
-    <form
-      onSubmit={onSubmit}
-      aria-describedby={error ? ids.error : undefined}
-      inert={!account}
-      className={`flex flex-col gap-[22px] sm:gap-7 ${account ? "" : "opacity-40"}`}
-    >
-      <div className="grid gap-[22px] sm:grid-cols-2 sm:gap-4">
-        <div>
-          <label htmlFor={ids.name} className={labelClass}>
-            Name
-          </label>
-          <input
-            id={ids.name}
-            name="name"
-            required
-            maxLength={120}
-            autoComplete="name"
-            placeholder="Your full name"
-            defaultValue={account?.name}
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor={ids.email} className={labelClass}>
-            Email
-          </label>
-          <div className="flex h-[3.25rem] items-center gap-3 rounded-[10px] border border-glacier-3 bg-glacier px-4">
+      <form
+        onSubmit={onSubmit}
+        aria-describedby={error ? ids.error : undefined}
+        inert={!account}
+        className={`flex flex-col gap-[22px] sm:gap-7 ${account ? "" : "opacity-40"}`}
+      >
+        <div className="grid gap-[22px] sm:grid-cols-2 sm:gap-4">
+          <div>
+            <label htmlFor={ids.name} className={labelClass}>
+              Name
+            </label>
             <input
-              id={ids.email}
-              type="email"
-              readOnly
-              value={account?.email ?? ""}
-              placeholder="Your Google email"
-              aria-describedby={ids.emailHint}
-              className={`min-w-0 flex-1 truncate rounded bg-transparent text-base text-ink placeholder:text-steel-deep ${focusRing}`}
+              id={ids.name}
+              name="name"
+              required
+              maxLength={120}
+              autoComplete="name"
+              placeholder="Your full name"
+              defaultValue={account?.name}
+              className={inputClass}
             />
-            <span className="shrink-0 text-sm text-steel-deep">From Google</span>
           </div>
-          <p id={ids.emailHint} className="mt-2 text-sm text-steel-deep">
-            Your matches go here. It’s the email on your Google account.
-          </p>
+          <div>
+            <label htmlFor={ids.email} className={labelClass}>
+              Email
+            </label>
+            <div className="flex h-[3.25rem] items-center gap-3 rounded-[10px] border border-glacier-3 bg-glacier px-4">
+              <input
+                id={ids.email}
+                type="email"
+                readOnly
+                value={account?.email ?? ""}
+                placeholder="Your Google email"
+                aria-describedby={ids.emailHint}
+                className={`min-w-0 flex-1 truncate rounded bg-transparent text-base text-ink placeholder:text-steel-deep ${focusRing}`}
+              />
+              <span className="shrink-0 text-sm text-steel-deep">From Google</span>
+            </div>
+            <p id={ids.emailHint} className="mt-2 text-sm text-steel-deep">
+              Your matches go here. It’s the email on your Google account.
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div>
-        <label htmlFor={ids.cv} className={labelClass}>
-          CV
-        </label>
-        <label
-          htmlFor={ids.cv}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          className={`flex cursor-pointer items-center gap-4 rounded-[10px] border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy ${dragging ? "border-navy bg-glacier" : "border-steel bg-mist hover:bg-glacier/60"}`}
-        >
-          <span
-            aria-hidden
-            className={`flex h-[3.25rem] w-11 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-navy ${file ? "bg-lemon" : "bg-glacier-2"}`}
-          >
-            {fileExt}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            {file ? (
-              <span className="flex min-w-0 font-medium text-ink" title={file.file.name}>
-                <span className="truncate">{file.file.name.slice(0, -TAIL)}</span>
-                <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">
-                  {file.file.name.slice(-TAIL)}
+        <div>
+          <label htmlFor={ids.cv} className={labelClass}>
+            CV
+          </label>
+          <div className="relative">
+            <label
+              htmlFor={ids.cv}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={`flex cursor-pointer items-center gap-4 rounded-[10px] border p-4 ${file ? "sm:pr-28" : ""} transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy ${dragging ? "border-navy bg-glacier" : "border-steel bg-mist hover:bg-glacier/60"}`}
+            >
+              <span
+                aria-hidden
+                className={`flex h-[3.25rem] w-11 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-navy ${file ? "bg-lemon" : "bg-glacier-2"}`}
+              >
+                {fileExt}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                {cvTitle ? (
+                  <span className="flex min-w-0 font-medium text-ink" title={cvTitle}>
+                    <span className="truncate">{cvTitle.slice(0, -TAIL)}</span>
+                    <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">
+                      {cvTitle.slice(-TAIL)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="font-medium text-ink">Drop your CV here, or choose a file</span>
+                )}
+                <span className="text-sm text-steel-deep" aria-live="polite">
+                  {!file
+                    ? saved
+                      ? `Saved to your account on ${saved.savedOn}`
+                      : "PDF or DOCX, up to 5 MB"
+                    : upload?.status === "uploading"
+                      ? `${formatSize(file.file.size)} · uploading ${upload.progress}%`
+                      : upload?.status === "failed"
+                        ? `${formatSize(file.file.size)} · upload failed, we’ll try again when you search`
+                        : `Uploaded just now · ${fileExt}, ${formatSize(file.file.size)}`}
                 </span>
               </span>
-            ) : (
-              <span className="font-medium text-ink">Drop your CV here, or choose a file</span>
+              {!file && (
+                <span className={`shrink-0 text-[15px] text-ink ${saved ? "font-medium max-sm:hidden" : "hidden sm:inline"}`}>
+                  {saved ? "Use another file" : "Browse"}
+                </span>
+              )}
+              <input
+                ref={fileInput}
+                id={ids.cv}
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="sr-only"
+                onChange={(e) => takeFile(e.target.files?.[0])}
+                aria-invalid={fileError ? true : undefined}
+              />
+            </label>
+            {!file && saved && (
+              <label htmlFor={ids.cv} className="mt-2 inline-block cursor-pointer text-[15px] font-medium text-ink sm:hidden">
+                Use another file
+              </label>
             )}
-            <span className="text-sm text-steel-deep" aria-live="polite">
-              {!file
-                ? "PDF or DOCX, up to 5 MB"
-                : upload?.status === "uploading"
-                  ? `${formatSize(file.file.size)} · uploading ${upload.progress}%`
-                  : upload?.status === "failed"
-                    ? `${formatSize(file.file.size)} · upload failed, we’ll try again when you search`
-                    : `${formatSize(file.file.size)} · uploaded`}
-            </span>
-          </span>
-          <span className="hidden text-[15px] text-ink underline-offset-4 sm:inline">
-            {file ? "Replace" : "Browse"}
-          </span>
-          <input
-            ref={fileInput}
-            id={ids.cv}
-            type="file"
-            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            className="sr-only"
-            onChange={(e) => takeFile(e.target.files?.[0])}
-            aria-invalid={fileError ? true : undefined}
-          />
-        </label>
-        {fileError && (
-          <p role="alert" className="mt-2 text-sm font-medium text-danger">
-            {fileError}
+            {file && (
+              <button
+                type="button"
+                onClick={() => clearFile(null)}
+                className={`mt-2 rounded text-[15px] font-medium text-ink underline-offset-4 hover:underline sm:absolute sm:top-1/2 sm:right-4 sm:mt-0 sm:-translate-y-1/2 ${focusRing}`}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+          {file && (
+            <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[10px] bg-glacier p-4 sm:py-3.5">
+              <input
+                type="checkbox"
+                checked={saveCv}
+                onChange={(e) => setSaveCv(e.target.checked)}
+                aria-describedby={ids.saveHint}
+                className={`peer size-[22px] shrink-0 cursor-pointer appearance-none rounded-md border-[1.5px] border-steel-deep bg-white checked:border-navy checked:bg-navy ${focusRing}`}
+              />
+              <CheckIcon className="pointer-events-none absolute mt-[3px] ml-[3px] hidden text-lemon peer-checked:block" />
+              <span>
+                <span className="block text-[15px] font-semibold text-ink">Save this CV to my account</span>
+                <span id={ids.saveHint} className="block text-sm leading-relaxed text-steel-deep [overflow-wrap:anywhere]">
+                  {saved ? `It replaces ${saved.name}.` : "Next time it’s filled in for you."} Leave it off to use it for this
+                  search only.
+                </span>
+              </span>
+            </label>
+          )}
+          {fileError && (
+            <p role="alert" className="mt-2 text-sm font-medium text-danger">
+              {fileError}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <p id={ids.titles} className={labelClass}>
+            Jobs you want
           </p>
-        )}
-      </div>
+          <JobTitlePicker chosen={roles} full={roleLimit} labelId={ids.titles} onToggle={toggleRole} />
+          <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
+            {roleLimit
+              ? `That’s the most: ${MAX_ROLES} job titles. Remove one to choose another.`
+              : roles.length > 0
+                ? `${roles.length} of ${MAX_ROLES} chosen. Up to 3 more titles that fit your CV are searched too.`
+                : "Choose up to 8: software, data, AI training, design, support, marketing, writing and more."}
+          </p>
+        </div>
 
-      <div>
-        <p id={ids.titles} className={labelClass}>
-          Jobs you want
-        </p>
-        <JobTitlePicker chosen={roles} full={roleLimit} labelId={ids.titles} onToggle={toggleRole} />
-        <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
-          {roleLimit
-            ? `That’s the most: ${MAX_ROLES} job titles. Remove one to choose another.`
-            : roles.length > 0
-              ? `${roles.length} of ${MAX_ROLES} chosen. Up to 3 more titles that fit your CV are searched too.`
-              : "Choose up to 8: software, data, AI training, design, support, marketing, writing and more."}
-        </p>
-      </div>
+        <fieldset>
+          <legend className={labelClass}>Where</legend>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              aria-pressed={places.length === 0}
+              onClick={() => setPlaces([])}
+              className={`${chipBase} ${places.length === 0 ? chipOn : chipOff} ${focusRing}`}
+            >
+              {places.length === 0 && <Check />}
+              Anywhere in the world
+            </button>
+            {places.map((place) => (
+              <RemovableChip
+                key={place.id}
+                label={place.label}
+                onRemove={() => setPlaces((list) => list.filter((p) => p.id !== place.id))}
+              />
+            ))}
+            <PlaceField disabled={placeLimit} onPick={addPlace} />
+          </div>
+          <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
+            {placeLimit
+              ? `That's the most: ${MAX_LOCATIONS} places. Remove one to add another.`
+              : "Type a place and pick it from the list. Add a country to narrow it, like “Delaware US”."}
+          </p>
+        </fieldset>
 
-      <fieldset>
-        <legend className={labelClass}>Where</legend>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex items-center justify-between gap-4 pt-1 sm:pt-4">
+          <div>
+            <p id={ids.remote} className="text-[15px] font-semibold text-ink">
+              Remote only
+            </p>
+            <p id={ids.remoteHint} className="text-sm text-steel-deep">
+              {remoteOnly ? "On: only roles you can do from home" : "Off: on-site, hybrid and remote roles all count"}
+            </p>
+          </div>
           <button
             type="button"
-            aria-pressed={places.length === 0}
-            onClick={() => setPlaces([])}
-            className={`${chipBase} ${places.length === 0 ? chipOn : chipOff} ${focusRing}`}
+            role="switch"
+            aria-checked={remoteOnly}
+            aria-labelledby={ids.remote}
+            aria-describedby={ids.remoteHint}
+            onClick={() => setRemoteOnly((v) => !v)}
+            className={`relative inline-flex h-[1.875rem] w-[3.25rem] shrink-0 items-center rounded-full p-[3px] transition-colors duration-200 ${remoteOnly ? "bg-navy" : "bg-glacier-3"} ${focusRing}`}
           >
-            {places.length === 0 && <Check />}
-            Anywhere in the world
-          </button>
-          {places.map((place) => (
-            <RemovableChip
-              key={place.id}
-              label={place.label}
-              onRemove={() => setPlaces((list) => list.filter((p) => p.id !== place.id))}
+            <span
+              aria-hidden
+              className={`inline-block size-6 rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none ${remoteOnly ? "translate-x-[22px] bg-lemon" : "translate-x-0 bg-white"}`}
             />
+          </button>
+        </div>
+
+        {error && (
+          <p
+            id={ids.error}
+            role="alert"
+            className="rounded-xl border border-danger bg-white px-4 py-3 font-medium text-danger"
+          >
+            {error}
+          </p>
+        )}
+
+        {shownQuota &&
+          (limitReached ? (
+            <LimitReached quota={shownQuota} latest={latest} onReset={refresh} />
+          ) : (
+            <SearchesLeft quota={shownQuota} />
           ))}
-          <PlaceField disabled={placeLimit} onPick={addPlace} />
-        </div>
-        <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
-          {placeLimit
-            ? `That's the most: ${MAX_LOCATIONS} places. Remove one to add another.`
-            : "Type a place and pick it from the list. Add a country to narrow it, like “Delaware US”."}
-        </p>
-      </fieldset>
 
-      <div className="flex items-center justify-between gap-4 pt-1 sm:pt-4">
-        <div>
-          <p id={ids.remote} className="text-[15px] font-semibold text-ink">
-            Remote only
+        <div className="flex flex-col items-center gap-3">
+          <button
+            type="submit"
+            disabled={busy || limitReached}
+            className={`inline-flex h-14 w-full items-center justify-center rounded-full px-8 text-[17px] font-semibold text-navy transition-[background-color,transform] duration-200 ${limitReached ? "cursor-not-allowed bg-glacier-2" : "bg-lemon hover:bg-lemon-dark active:scale-[0.985] disabled:cursor-wait disabled:bg-lemon-dark"} ${focusRing}`}
+          >
+            {limitReached ? "Search again after midnight" : stage === "uploading"
+              ? `Uploading CV… ${upload?.progress ?? 0}%`
+              : stage === "starting"
+                ? "Starting search…"
+                : "Search jobs"}
+          </button>
+          <p className="text-center text-sm text-steel-deep">
+            {limitReached
+              ? `0 of ${shownQuota.limit} searches left today.`
+              : `Searches ${BOARDS.length} job boards worldwide. Results in about 10 seconds.`}
           </p>
-          <p id={ids.remoteHint} className="text-sm text-steel-deep">
-            {remoteOnly ? "On: only roles you can do from home" : "Off: on-site, hybrid and remote roles all count"}
-          </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={remoteOnly}
-          aria-labelledby={ids.remote}
-          aria-describedby={ids.remoteHint}
-          onClick={() => setRemoteOnly((v) => !v)}
-          className={`relative inline-flex h-[1.875rem] w-[3.25rem] shrink-0 items-center rounded-full p-[3px] transition-colors duration-200 ${remoteOnly ? "bg-navy" : "bg-glacier-3"} ${focusRing}`}
-        >
-          <span
-            aria-hidden
-            className={`inline-block size-6 rounded-full transition-transform duration-200 ease-out motion-reduce:transition-none ${remoteOnly ? "translate-x-[22px] bg-lemon" : "translate-x-0 bg-white"}`}
-          />
-        </button>
-      </div>
-
-      {error && (
-        <p
-          id={ids.error}
-          role="alert"
-          className="rounded-xl border border-danger bg-white px-4 py-3 font-medium text-danger"
-        >
-          {error}
+        <p className="sr-only" aria-live="polite">
+          {stage === "uploading" ? "Uploading CV" : stage === "starting" ? "Starting search" : ""}
         </p>
-      )}
-
-      {shownQuota &&
-        (limitReached ? (
-          <LimitReached quota={shownQuota} latest={latest} onReset={refresh} />
-        ) : (
-          <SearchesLeft quota={shownQuota} />
-        ))}
-
-      <div className="flex flex-col items-center gap-3">
-        <button
-          type="submit"
-          disabled={busy || limitReached}
-          className={`inline-flex h-14 w-full items-center justify-center rounded-full px-8 text-[17px] font-semibold text-navy transition-[background-color,transform] duration-200 ${limitReached ? "cursor-not-allowed bg-glacier-2" : "bg-lemon hover:bg-lemon-dark active:scale-[0.985] disabled:cursor-wait disabled:bg-lemon-dark"} ${focusRing}`}
-        >
-          {limitReached ? "Search again after midnight" : stage === "uploading"
-            ? `Uploading CV… ${upload?.progress ?? 0}%`
-            : stage === "starting"
-              ? "Starting search…"
-              : "Search jobs"}
-        </button>
-        <p className="text-center text-sm text-steel-deep">
-          {limitReached
-            ? `0 of ${shownQuota.limit} searches left today.`
-            : `Searches ${BOARDS.length} job boards worldwide. Results in about 10 seconds.`}
-        </p>
-      </div>
-      <p className="sr-only" aria-live="polite">
-        {stage === "uploading" ? "Uploading CV" : stage === "starting" ? "Starting search" : ""}
-      </p>
-    </form>
+      </form>
     </div>
   );
 }

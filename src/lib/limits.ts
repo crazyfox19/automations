@@ -1,6 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import { db } from "./db";
+import { setSavedCv } from "./account-cv";
+import { headObject } from "./r2";
+import { db, lockUser, type Tx } from "./db";
 import type { Account } from "./session";
 import { DAILY_SEARCH_LIMIT } from "./validation";
 
@@ -36,8 +38,6 @@ export function quota(used: number, limit: number, now = new Date()): Quota {
   };
 }
 
-type Tx = Prisma.TransactionClient;
-
 const searchesToday = (tx: Tx, userId: string, now: Date) =>
   tx.search.count({ where: { userId, createdAt: { gte: lagosDay(now).start }, counted: true } });
 
@@ -48,23 +48,26 @@ export async function searchQuota(account: Account): Promise<Quota | null> {
   return quota(await searchesToday(db(), account.id, now), DAILY_SEARCH_LIMIT, now);
 }
 
-/** Holds the person's row until the transaction ends, so requests sent at the same time are counted one by one. */
-export async function lockUser(tx: Tx, userId: string) {
-  await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-}
-
-/** Saves the search when the person has one left today; otherwise returns what to tell them. */
+/** Saves the search (and its CV to the account, if asked) when the person has one left today; otherwise says when. */
 export async function createSearchWithinLimit(
   account: Account,
   data: Omit<Prisma.SearchUncheckedCreateInput, "userId" | "email">,
+  saveCv: { key: string; name: string } | null,
 ) {
   return db().$transaction(async (tx) => {
     await lockUser(tx, account.id);
+    // Checked again under the lock: the CV may have been deleted or replaced in another tab since the route looked.
+    const file = await headObject(data.cvKey);
+    if (!file) return { search: null, replacedCv: null, quota: null };
     if (!isOwner(account.email)) {
       const now = new Date();
       const used = await searchesToday(tx, account.id, now);
-      if (used >= DAILY_SEARCH_LIMIT) return { search: null, quota: quota(used, DAILY_SEARCH_LIMIT, now) };
+      if (used >= DAILY_SEARCH_LIMIT) {
+        return { search: null, replacedCv: null, quota: quota(used, DAILY_SEARCH_LIMIT, now) };
+      }
     }
-    return { search: await tx.search.create({ data: { ...data, userId: account.id, email: account.email } }), quota: null };
+    const search = await tx.search.create({ data: { ...data, userId: account.id, email: account.email } });
+    const replacedCv = saveCv && (await setSavedCv(tx, account.id, { ...saveCv, size: file.size }));
+    return { search, replacedCv, quota: null };
   });
 }

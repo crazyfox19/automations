@@ -52,9 +52,18 @@ export const uploadUrlSchema = z.object({
   size: z.number().int().positive().max(MAX_CV_BYTES),
 });
 
+const cvNameSchema = z.string().trim().min(1).max(200);
+
+/** "Replace CV" on the dashboard. */
+export const saveCvSchema = z.object({ cvKey: z.string().regex(CV_KEY), cvName: cvNameSchema });
+
 export const searchSchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(120),
-  cvKey: z.string().regex(CV_KEY, "Upload your CV again"),
+  // A newly uploaded CV. Left out to use the one saved on the account, whose key only the server knows.
+  cvKey: z.string().regex(CV_KEY, "Upload your CV again").optional(),
+  cvName: cvNameSchema.optional(),
+  /** "Save this CV to my account": only for a newly uploaded CV. */
+  saveCv: z.boolean().default(false),
   // Labels from the drop-down (src/lib/job-titles.json), stored in the list's own spelling.
   roles: z
     .array(

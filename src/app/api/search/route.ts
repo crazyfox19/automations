@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dropUnusedCv, savedCvKey } from "@/lib/account-cv";
 import { db } from "@/lib/db";
 import { CV_CHECK_ERRORS, checkUploadedCv, mayUseCv } from "@/lib/cv-file";
 import { createSearchWithinLimit } from "@/lib/limits";
@@ -34,30 +35,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Search is not available right now." }, { status: 500 });
   }
 
-  if (!(await mayUseCv(input.cvKey, account.id))) {
-    return NextResponse.json({ error: CV_CHECK_ERRORS.missing }, { status: 400 });
+  // A newly uploaded CV, or the one saved on the account: then the key comes from the account, never the request.
+  const cvKey = input.cvKey ?? (await savedCvKey(account.id));
+  if (!cvKey) return NextResponse.json({ error: "Add your CV (PDF or DOCX, up to 5 MB)." }, { status: 400 });
+  if (!(await mayUseCv(cvKey, account.id))) {
+    return NextResponse.json({ error: CV_CHECK_ERRORS.missing, badCv: true }, { status: 400 });
   }
   // The object must exist, be within the size limit, and really be a PDF or DOCX.
-  const check = await checkUploadedCv(input.cvKey);
+  const check = await checkUploadedCv(cvKey);
   if (check !== "ok") {
-    return NextResponse.json({ error: CV_CHECK_ERRORS[check] }, { status: 400 });
+    return NextResponse.json({ error: CV_CHECK_ERRORS[check], badCv: true }, { status: 400 });
   }
 
-  const { search, quota } = await createSearchWithinLimit(account, {
-    name: input.name,
-    cvKey: input.cvKey,
-    roles: input.roles,
-    locations,
-    places,
-    remoteOnly: input.remoteOnly,
-  });
+  const saveCv = input.saveCv && input.cvKey ? { key: cvKey, name: input.cvName ?? "CV" } : null;
+  const { search, replacedCv, quota } = await createSearchWithinLimit(
+    account,
+    { name: input.name, cvKey, roles: input.roles, locations, places, remoteOnly: input.remoteOnly },
+    saveCv,
+  );
+  if (!search && !quota) {
+    return NextResponse.json({ error: CV_CHECK_ERRORS.missing, badCv: true }, { status: 400 });
+  }
   if (!search) {
     return NextResponse.json({ error: "That’s your 5 searches for today.", ...quota }, { status: 429 });
   }
 
+  await dropUnusedCv(account.id, replacedCv);
+
   let status: "sent" | "failed" = "failed";
   try {
-    const cvUrl = await presignDownload(input.cvKey);
+    const cvUrl = await presignDownload(cvKey);
     const res = await callN8n(
       "job-search",
       {

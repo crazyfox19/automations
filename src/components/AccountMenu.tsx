@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { focusOnDark } from "@/components/landing/shared";
 
@@ -101,6 +102,10 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
           <p className="text-[15px] font-semibold [overflow-wrap:anywhere]">{shownName}</p>
           <p className="text-sm text-steel-deep [overflow-wrap:anywhere]">{email}</p>
         </div>
+        <Link href="/dashboard" onClick={() => setOpen(false)} className={item}>
+          <span className="block font-semibold">Dashboard</span>
+          <span className="block text-sm font-normal text-steel-deep">Past searches and your CV</span>
+        </Link>
         <button type="button" onClick={leave} disabled={signOut === "busy"} className={`${item} disabled:cursor-wait`}>
           Sign out
         </button>

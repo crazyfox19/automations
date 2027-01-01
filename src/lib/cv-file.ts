@@ -17,13 +17,16 @@ export async function checkUploadedCv(key: string): Promise<"ok" | "missing" | "
   return "ok";
 }
 
-/** False when this CV already belongs to someone else's search, so a key can't be used to reach another person's CV. */
+/** False when this CV already belongs to someone else (on a search or saved to their account), so a key can't be used to reach another person's CV. */
 export async function mayUseCv(key: string, userId: string) {
-  const other = await db().search.findFirst({
-    where: { cvKey: key, OR: [{ userId: null }, { userId: { not: userId } }] },
-    select: { id: true },
-  });
-  return !other;
+  const [search, user] = await Promise.all([
+    db().search.findFirst({
+      where: { cvKey: key, OR: [{ userId: null }, { userId: { not: userId } }] },
+      select: { id: true },
+    }),
+    db().user.findFirst({ where: { cvKey: key, id: { not: userId } }, select: { id: true } }),
+  ]);
+  return !search && !user;
 }
 
 export const CV_CHECK_ERRORS = {
