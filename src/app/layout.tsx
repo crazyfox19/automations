@@ -7,10 +7,17 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+const title = "Job Search: tech jobs anywhere, matched to your CV";
+const description =
+  "Upload your CV and pick your tech roles. Every morning at 7:00 you get matching jobs from anywhere in the world, scored out of 100, with the application already drafted.";
+
+// The share image is opengraph-image.jpg, next to this file.
 export const metadata: Metadata = {
-  title: "Job Search: tech jobs anywhere, matched to your CV",
-  description:
-    "Upload your CV and pick your tech roles. Every morning at 7:00 you get matching jobs from anywhere in the world, scored out of 100, with the application already drafted.",
+  metadataBase: new URL("https://jobs.annastack.com"),
+  title,
+  description,
+  openGraph: { title, description, siteName: "Job Search", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

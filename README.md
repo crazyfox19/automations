@@ -38,7 +38,7 @@ The browser uploads directly to R2, so the bucket needs a CORS rule (R2 → buck
 ```json
 [
   {
-    "AllowedOrigins": ["http://localhost:3000", "https://job-search.13.140.216.48.sslip.io", "https://annastack.com"],
+    "AllowedOrigins": ["http://localhost:3000", "https://job-search.13.140.216.48.sslip.io", "https://jobs.annastack.com"],
     "AllowedMethods": ["PUT"],
     "AllowedHeaders": ["content-type"],
     "MaxAgeSeconds": 3600
@@ -64,7 +64,7 @@ Every day at 07:00 (Lagos time) the workflow loads each person's newest search (
 
 ## Hosting
 
-The app runs on the self-hosted Coolify server as **job-search** (project `job-search`), built from `main` of this repository with Nixpacks on Node 22, at https://annastack.com. `www.annastack.com` redirects there, and the old address, https://job-search.13.140.216.48.sslip.io, still works for links in earlier emails. DNS is on Cloudflare (DNS-only records). Its environment variables are the six in the table above, set in Coolify. Push to `main`, then redeploy in Coolify.
+The app runs on the self-hosted Coolify server as **job-search** (project `job-search`), built from `main` of this repository with Nixpacks on Node 22, at https://jobs.annastack.com. The first address, https://job-search.13.140.216.48.sslip.io, still works for links in earlier emails. DNS is on Cloudflare: `jobs` is DNS-only, while `annastack.com` and `www` are proxied and a Redirect Rule (302, same path and query) sends them to `jobs.annastack.com` until a main site exists. Its environment variables are the six in the table above, set in Coolify. Push to `main`, then redeploy in Coolify.
 
 ## n8n workflows
 
