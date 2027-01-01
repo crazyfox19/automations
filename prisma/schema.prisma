@@ -20,22 +20,23 @@ enum ApplicationStatus {
 
 // Someone who signed in with Google. This and the three tables after it are Better Auth's (src/lib/auth.ts).
 model User {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name          String
-  email         String   @unique
-  emailVerified Boolean  @default(false) @map("email_verified")
+  email         String    @unique
+  emailVerified Boolean   @default(false) @map("email_verified")
   image         String?
   // The CV saved on the account ("Save this CV to my account"): its R2 key, file name, size in bytes and when.
   cvKey         String?   @map("cv_key")
   cvName        String?   @map("cv_name")
   cvSize        Int?      @map("cv_size")
   cvSavedAt     DateTime? @map("cv_saved_at") @db.Timestamptz(6)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   sessions Session[]
   accounts Account[]
   searches Search[]
+  letters  Letter[]
 
   @@map("users")
 }
@@ -129,28 +130,31 @@ model Search {
 }
 
 model Job {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  searchId   String    @map("search_id") @db.Uuid
-  title      String
-  company    String
-  location   String?
-  score      Int?
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  searchId    String    @map("search_id") @db.Uuid
+  title       String
+  company     String
+  location    String?
+  score       Int?
   // One-line reason from the Claude scoring step.
-  reason     String?
+  reason      String?
   // Unique per search, not overall: two people's searches can find the same job.
-  url        String
-  source     String?
-  applyEmail String?   @map("apply_email")
+  url         String
+  source      String?
+  applyEmail  String?   @map("apply_email")
+  // The ad as plain text, up to about 4,000 characters. Empty for older jobs: job_pool may still have the ad.
+  description String?
   // True when the job was found for a title n8n added from the CV (extraRoles), not one the person chose.
   // The results page and the match email list the person's own titles first.
-  fromCv     Boolean   @default(false) @map("from_cv")
-  postedAt   DateTime? @map("posted_at") @db.Timestamptz(6)
-  status     String    @default("new")
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  fromCv      Boolean   @default(false) @map("from_cv")
+  postedAt    DateTime? @map("posted_at") @db.Timestamptz(6)
+  status      String    @default("new")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   search       Search        @relation(fields: [searchId], references: [id], onDelete: Cascade)
   applications Application[]
+  letters      Letter[]
 
   @@unique([searchId, url])
   @@index([searchId, score(sort: Desc)])
@@ -173,6 +177,27 @@ model Application {
 
   @@index([jobId])
   @@map("applications")
+}
+
+// An application email or cover letter the person asked for in the apply popup. Each row uses one of the day's letters.
+model Letter {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  // email or letter
+  kind      String
+  // Emails only
+  subject   String?
+  // Empty while it is being written; a row that stays empty for over 2 minutes no longer counts.
+  body      String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([jobId])
+  @@map("letters")
 }
 
 // What was read from a CV: written by the n8n "Read CV" workflow right after the upload, while the person

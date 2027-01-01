@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { gmailAccount, gmailComposeUrl, mailtoUrl, plainEmail } from "@/lib/apply-email";
+import { plainEmail } from "@/lib/apply-email";
 import { db } from "@/lib/db";
+import { getAccount } from "@/lib/session";
 import { JOBS_PAGE, MIN_SCORE, jobsLimitSchema } from "@/lib/validation";
 
 export async function GET(
@@ -26,10 +27,7 @@ export async function GET(
       locations: true,
       remoteOnly: true,
       createdAt: true,
-      // Set when n8n marks the search done; the application emails are written in the seconds after.
-      updatedAt: true,
-      // Never sent to the page: only used to open the drafts in the person's own Gmail account.
-      email: true,
+      userId: true,
       _count: { select: { jobs: { where: shown } } },
       jobs: {
         where: shown,
@@ -49,12 +47,9 @@ export async function GET(
           status: true,
           fromCv: true,
           applyEmail: true,
-          // The application email n8n wrote, for jobs that take applications by email.
-          applications: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: { toEmail: true, subject: true, body: true },
-          },
+          postedAt: true,
+          // Whether an application was written: by the person's tap, or by n8n before letters existed.
+          _count: { select: { letters: { where: { body: { not: null } } }, applications: { where: { body: { not: null } } } } },
         },
       },
     },
@@ -64,21 +59,17 @@ export async function GET(
     return NextResponse.json({ error: "Search not found." }, { status: 404 });
   }
 
-  const { jobs, _count, email, ...meta } = search;
-  const account = gmailAccount(email);
+  const { jobs, _count, userId, ...meta } = search;
+  // Results links are public, so what was written from the CV is only mentioned to the search's owner.
+  const owner = userId !== null && (await getAccount())?.id === userId;
   return NextResponse.json(
     {
       search: meta,
-      jobs: jobs.map(({ applyEmail, applications, ...job }) => {
-        const draft = applications[0];
-        const to = plainEmail(draft?.toEmail) ?? plainEmail(applyEmail);
-        const letter = to && draft?.subject && draft.body ? { to, subject: draft.subject, body: draft.body } : null;
-        return {
-          ...job,
-          applyEmail: to,
-          application: letter && { ...letter, gmailUrl: gmailComposeUrl(letter, account), mailtoUrl: mailtoUrl(letter) },
-        };
-      }),
+      jobs: jobs.map(({ applyEmail, _count: written, ...job }) => ({
+        ...job,
+        applyEmail: plainEmail(applyEmail),
+        written: owner && written.letters + written.applications > 0,
+      })),
       total: _count.jobs,
       fetchedAt: new Date().toISOString(),
     },

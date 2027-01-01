@@ -19,6 +19,8 @@ export const MAX_LOCATIONS = 8;
 /** Per person and day (midnight to midnight in Lagos). */
 export const DAILY_SEARCH_LIMIT = 5;
 
+export const DAILY_LETTER_LIMIT = 5;
+
 /** Jobs scoring below this are kept for the record but not shown or emailed. */
 export const MIN_SCORE = 50;
 
@@ -86,5 +88,11 @@ export const searchSchema = z.object({
 });
 
 export type SearchInput = z.infer<typeof searchSchema>;
+
+export const LETTER_KINDS = ["email", "letter"] as const;
+export type LetterKind = (typeof LETTER_KINDS)[number];
+
+/** `again` writes a new one where one exists, and uses a letter. */
+export const letterSchema = z.object({ jobId: z.uuid(), kind: z.enum(LETTER_KINDS), again: z.boolean().default(false) });
 
 export const cvReadSchema = z.object({ cvKey: z.string().regex(CV_KEY) });

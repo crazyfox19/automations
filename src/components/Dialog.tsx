@@ -21,6 +21,7 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedScrim = useRef(false);
 
   useEffect(() => {
     const el = ref.current!;
@@ -44,8 +45,13 @@ export function Dialog({
         e.preventDefault();
         onClose();
       }}
+      // Closes on the click, not the press, or the browser would take the focus away again. The press must start on
+      // the scrim too, so selecting text and letting go outside doesn't close it.
       onMouseDown={(e) => {
-        if (e.target === ref.current) onClose();
+        pressedScrim.current = e.target === ref.current;
+      }}
+      onClick={(e) => {
+        if (pressedScrim.current && e.target === ref.current) onClose();
       }}
       className={`m-auto overflow-hidden bg-white p-0 text-ink shadow-lift backdrop:bg-navy/60 ${sheet ? "max-sm:mx-0 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none" : ""} ${className}`}
     >

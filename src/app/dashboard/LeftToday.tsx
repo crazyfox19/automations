@@ -18,7 +18,7 @@ function Row({ quota, what }: { quota: Quota; what: string }) {
   );
 }
 
-export function LeftToday({ searches }: { searches: Quota }) {
+export function LeftToday({ searches, letters }: { searches: Quota; letters: Quota }) {
   const router = useRouter();
   const timeLeft = useTimeLeft(searches, useCallback(() => router.refresh(), [router]));
   return (
@@ -28,6 +28,7 @@ export function LeftToday({ searches }: { searches: Quota }) {
       </h2>
       <div className="mt-3 flex flex-col gap-3 sm:mt-4 sm:gap-4">
         <Row quota={searches} what="searches" />
+        <Row quota={letters} what="letters" />
       </div>
       <p className="mt-3 text-sm text-steel-deep sm:mt-4">
         Back to {searches.limit} at midnight, Lagos time, in {timeLeft}.

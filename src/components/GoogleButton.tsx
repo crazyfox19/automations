@@ -15,7 +15,16 @@ function GoogleMark() {
 }
 
 /** Starts Google sign-in, then comes back to `returnTo` (a path on this site). */
-export function GoogleButton({ returnTo = "/#search", className = "" }: { returnTo?: string; className?: string }) {
+export function GoogleButton({
+  returnTo = "/#search",
+  onLight = false,
+  className = "",
+}: {
+  returnTo?: string;
+  /** On a light panel instead of a navy one. */
+  onLight?: boolean;
+  className?: string;
+}) {
   const [stage, setStage] = useState<"idle" | "opening" | "failed">("idle");
 
   // Back from Google's page: the browser may restore this one just as it was left.
@@ -52,13 +61,13 @@ export function GoogleButton({ returnTo = "/#search", className = "" }: { return
         type="button"
         onClick={open}
         disabled={stage === "opening"}
-        className={`inline-flex items-center justify-center gap-3 rounded-full bg-white font-semibold text-[#1f1f1f] transition-[background-color,transform] duration-200 hover:bg-mist active:scale-[0.985] disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lemon ${className}`}
+        className={`inline-flex items-center justify-center gap-3 rounded-full bg-white font-semibold text-[#1f1f1f] transition-[background-color,transform] duration-200 hover:bg-mist active:scale-[0.985] disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-4 ${onLight ? "border border-steel focus-visible:outline-navy" : "focus-visible:outline-lemon"} ${className}`}
       >
         <GoogleMark />
         Continue with Google
       </button>
       {stage === "failed" && (
-        <p role="alert" className="mt-3 text-[15px] font-medium text-lemon">
+        <p role="alert" className={`mt-3 text-[15px] font-medium ${onLight ? "text-danger" : "text-lemon"}`}>
           Google sign-in couldn’t open. Check your connection and try again.
         </p>
       )}

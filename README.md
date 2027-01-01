@@ -2,7 +2,7 @@
 
 A landing page that takes a CV and role preferences, stores the CV in Cloudflare R2, saves the search in Postgres and hands it to n8n. n8n reads the CV, picks jobs that fit its level and the chosen places from eight job boards, scores them with an AI model and writes them back to Postgres, usually within 10 seconds. `/results/[searchId]` shows the jobs scoring 50 or more.
 
-Stack: Next.js 16 (App Router), Tailwind 4, Prisma 7 with `@prisma/adapter-pg`, AWS SDK v3 against R2, zod.
+Stack: Next.js 16 (App Router), Tailwind 4, Prisma 7 with `@prisma/adapter-pg`, Better Auth, AWS SDK v3 against R2, zod.
 
 ## Run it locally
 
@@ -21,6 +21,12 @@ npm run dev                 # http://localhost:3000
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | An R2 API token with Object Read & Write on the bucket. |
 | `R2_BUCKET` | Bucket that stores the CVs (keys look like `cvs/<uuid>.pdf`). |
 | `N8N_WEBHOOK_URL` | Production URL of the main workflow's webhook, `<n8n URL>/webhook/job-search`. The CV reader's webhook is found from it (`…/webhook/cv-read`). |
+| `N8N_WEBHOOK_SECRET` | Sent to both webhooks as `X-Webhook-Secret`. The same value goes in their Header Auth credential in n8n. |
+| `BETTER_AUTH_SECRET` | Signs the sessions: a random value of 32 characters or more (`openssl rand -base64 32`). |
+| `BETTER_AUTH_URL` | The site's own address, `http://localhost:3000` or `https://jobs.annastack.com`. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | A Google OAuth web client with the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`. |
+| `OWNER_EMAILS` | Comma-separated emails with no daily limits. |
+| `OPENROUTER_API_KEY` | Writes the application emails and cover letters. |
 
 ## How a search flows
 
@@ -29,7 +35,13 @@ npm run dev                 # http://localhost:3000
 3. Job titles are chosen from the list in `src/lib/job-titles.json` (101 titles in 17 groups); the server accepts no others.
 4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
 5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every second while the search runs and every 15 seconds after. It returns the jobs scoring 50 or more and their `total`, those for the titles the person chose first, then those for the titles n8n added from the CV (under "Other titles that fit your CV"), highest score first in each; "Show more" raises the limit by 40, up to 1,000. The match email uses the same order.
-6. For a job whose ad gives an email address to apply to, n8n writes the application email from the CV in the seconds after the search finishes (the page keeps checking every second until it's there). The page shows it with **Apply by email**, which opens Gmail with the company's address, subject and message filled in (from the searcher's Gmail account when their address is a Gmail one), **Use another email app** (`mailto:`), **Copy message** and **Read the email**. Links can't attach files, so the person attaches their CV and sends it from their own mailbox. Nothing is ever sent for them. The links are built in `src/lib/apply-email.ts`.
+6. **Apply** opens a job's popup (`GET /api/jobs/<jobId>`): why it fits, the first lines of the ad and how to apply. The search's owner can have an application email or a cover letter written from the search's CV (`POST /api/letters`, through OpenRouter, `src/lib/letter-writer.ts`). An email opens in Gmail or another email app (`src/lib/apply-email.ts`); a cover letter is copied, or saved as a PDF from the browser's print view. Links can't attach files, so the person attaches their CV and sends it from their own mailbox. Nothing is ever sent for them.
+
+## Accounts and limits
+
+- Sign-in is Google only, through Better Auth (`src/lib/auth.ts`). Searches made before sign-in existed attach to the account with the same verified email. Uploading, CV reading, searching, the dashboard and letters need a session; places, results pages and `/stop/<searchId>` are public. What was written from a CV is only ever returned to the search's owner.
+- Each person has 5 searches and 5 letters a day, midnight to midnight in Lagos (`src/lib/limits.ts`). Ones that failed don't count. `OWNER_EMAILS` has no limits.
+- `/dashboard` lists the person's searches, the daily email switch, the saved CV and what's left today. **Delete CV** removes every CV file of the person from R2 and its `cv_profiles` row, and turns the daily email off until the next search.
 
 ## R2 bucket CORS
 
@@ -50,8 +62,10 @@ The browser uploads directly to R2, so the bucket needs a CORS rule (R2 → buck
 
 Tables and columns are snake_case and are shared with n8n, so keep them in step with `prisma/schema.prisma`:
 
-- `searches`: id, name, email, cv_key, roles[] (titles from the list; older searches have free text), extra_roles[] (titles n8n added from the CV), locations[] and places (chosen places; empty means anywhere), remote_only (default false), daily_emails, status (pending, sent, failed, done or no_cv_text), created_at, updated_at
-- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, from_cv (found for a title added from the CV, not one the person chose), posted_at, status (new; applied is left from an older flow), created_at, updated_at. Jobs scoring under 50 are kept but not shown or emailed.
+- `users`, `sessions`, `accounts`, `verifications`: Better Auth's. `users` also has the saved CV: cv_key, cv_name, cv_size, cv_saved_at
+- `searches`: id, user_id → users (empty for older searches), counted (used one of the day's searches), name, email, cv_key, roles[] (titles from the list; older searches have free text), extra_roles[] (titles n8n added from the CV), locations[] and places (chosen places; empty means anywhere), remote_only (default false), daily_emails, status (pending, sent, failed, done or no_cv_text), created_at, updated_at
+- `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, description (the ad as plain text), from_cv (found for a title added from the CV, not one the person chose), posted_at, status (new; applied is left from an older flow), created_at, updated_at. Jobs scoring under 50 are kept but not shown or emailed.
+- `letters`: id, user_id → users, job_id → jobs, kind (email or letter), subject, body (empty while it is being written), created_at
 - `cv_profiles`: cv_key, status (reading, ready or failed), cv_text, level, years, country, roles[], written by n8n
 - `job_pool`: jobs collected from the job boards every 3 hours by n8n, searched by title words
 - `applications`: id, job_id → jobs, status (drafted; approved and sent are left from an older flow), to_email, subject, body, sent_at, created_at, updated_at. n8n writes one for each new job scored 50 or more whose ad gives an email address (up to 10 a run).
@@ -64,7 +78,7 @@ Every day at 07:00 (Lagos time) the workflow loads each person's newest search (
 
 ## Hosting
 
-The app runs on the self-hosted Coolify server as **job-search** (project `job-search`), built from `main` of this repository with Nixpacks on Node 22, at https://jobs.annastack.com. The first address, https://job-search.13.140.216.48.sslip.io, still works for links in earlier emails. DNS is on Cloudflare: `jobs` is DNS-only, while `annastack.com` and `www` are proxied and a Redirect Rule (302, same path and query) sends them to `jobs.annastack.com` until a main site exists. Its environment variables are the six in the table above, set in Coolify. Push to `main`, then redeploy in Coolify.
+The app runs on the self-hosted Coolify server as **job-search** (project `job-search`), built from `main` of this repository with Nixpacks on Node 22, at https://jobs.annastack.com. The first address, https://job-search.13.140.216.48.sslip.io, still works for links in earlier emails. DNS is on Cloudflare: `jobs` is DNS-only, while `annastack.com` and `www` are proxied and a Redirect Rule (302, same path and query) sends them to `jobs.annastack.com` until a main site exists. Its environment variables are the ones in the table above, set in Coolify. Push to `main`, then redeploy in Coolify.
 
 ## n8n workflows
 

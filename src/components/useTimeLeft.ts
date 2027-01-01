@@ -26,13 +26,11 @@ export function useTimeLeft({ resetsAt, now }: { resetsAt: string; now: string }
     const check = () => {
       const ms = Date.now() - at;
       setPassed({ total, ms });
-      if (ms < total) return;
-      stop();
-      onReset?.();
+      // Asks again at every check until new numbers arrive: the first try may be before the connection is back.
+      if (ms >= total) onReset?.();
     };
     const timer = setInterval(check, MINUTE_MS / 4);
-    const stop = () => clearInterval(timer);
-    return stop;
+    return () => clearInterval(timer);
   }, [total, onReset]);
 
   return label(total - (passed.total === total ? passed.ms : 0));

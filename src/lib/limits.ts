@@ -4,7 +4,7 @@ import { setSavedCv } from "./account-cv";
 import { headObject } from "./r2";
 import { db, lockUser, type Tx } from "./db";
 import type { Account } from "./session";
-import { DAILY_SEARCH_LIMIT } from "./validation";
+import { DAILY_LETTER_LIMIT, DAILY_SEARCH_LIMIT, type LetterKind } from "./validation";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -69,5 +69,46 @@ export async function createSearchWithinLimit(
     const search = await tx.search.create({ data: { ...data, userId: account.id, email: account.email } });
     const replacedCv = saveCv && (await setSavedCv(tx, account.id, { ...saveCv, size: file.size }));
     return { search, replacedCv, quota: null };
+  });
+}
+
+/** How long an unfinished letter holds its place. Longer than writing can take (letter-writer.ts). */
+export const RESERVED_MS = 2 * 60 * 1000;
+
+/** Today's letters: the written ones, and those being written right now. */
+const lettersToday = (tx: Tx, userId: string, now: Date) =>
+  tx.letter.count({
+    where: {
+      userId,
+      createdAt: { gte: lagosDay(now).start },
+      OR: [{ body: { not: null } }, { createdAt: { gte: new Date(now.getTime() - RESERVED_MS) } }],
+    },
+  });
+
+/** Letters left today, or null for the owner. */
+export async function letterQuota(account: Account): Promise<Quota | null> {
+  if (isOwner(account.email)) return null;
+  const now = new Date();
+  return quota(await lettersToday(db(), account.id, now), DAILY_LETTER_LIMIT, now);
+}
+
+type Reserved = { kind: "ok"; id: string } | { kind: "busy" } | { kind: "limit"; quota: Quota };
+
+/** Takes one of today's letters before the writing starts, so two taps can't both use the last one. */
+export async function reserveLetter(account: Account, jobId: string, kind: LetterKind): Promise<Reserved> {
+  return db().$transaction(async (tx) => {
+    await lockUser(tx, account.id);
+    const now = new Date();
+    const writing = await tx.letter.findFirst({
+      where: { userId: account.id, jobId, kind, body: null, createdAt: { gte: new Date(now.getTime() - RESERVED_MS) } },
+      select: { id: true },
+    });
+    if (writing) return { kind: "busy" };
+    if (!isOwner(account.email)) {
+      const used = await lettersToday(tx, account.id, now);
+      if (used >= DAILY_LETTER_LIMIT) return { kind: "limit", quota: quota(used, DAILY_LETTER_LIMIT, now) };
+    }
+    const letter = await tx.letter.create({ data: { userId: account.id, jobId, kind }, select: { id: true } });
+    return { kind: "ok", id: letter.id };
   });
 }

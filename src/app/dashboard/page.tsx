@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { cvStillThere, savedCv } from "@/lib/account-cv";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { searchQuota } from "@/lib/limits";
+import { letterQuota, searchQuota } from "@/lib/limits";
 import { getAccount, type Account } from "@/lib/session";
 import { MIN_SCORE } from "@/lib/validation";
 import { DailyEmail } from "./DailyEmail";
@@ -108,11 +108,12 @@ async function Dashboard() {
   const account = await getAccount();
   if (!account) redirect("/sign-in");
 
-  const [{ rows, total, newest }, cv, facts, searches] = await Promise.all([
+  const [{ rows, total, newest }, cv, facts, searches, letters] = await Promise.all([
     loadSearches(account),
     savedCv(account.id),
     cvFacts(account.id),
     searchQuota(account),
+    letterQuota(account),
   ]);
   const needsCv = newest !== null && !newest.dailyEmails && !(await cvStillThere(newest.cvKey));
 
@@ -135,9 +136,9 @@ async function Dashboard() {
             facts={facts}
           />
         </div>
-        {searches && (
+        {searches && letters && (
           <div className="order-1 lg:order-3">
-            <LeftToday searches={searches} />
+            <LeftToday searches={searches} letters={letters} />
           </div>
         )}
       </div>
