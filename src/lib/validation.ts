@@ -16,6 +16,9 @@ export type CvMime = keyof typeof CV_TYPES;
 export const MAX_ROLES = 8;
 export const MAX_LOCATIONS = 8;
 
+/** Per person and day (midnight to midnight in Lagos). */
+export const DAILY_SEARCH_LIMIT = 5;
+
 /** Jobs scoring below this are kept for the record but not shown or emailed. */
 export const MIN_SCORE = 50;
 
@@ -51,7 +54,6 @@ export const uploadUrlSchema = z.object({
 
 export const searchSchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(120),
-  email: z.email("Enter a valid email").max(254),
   cvKey: z.string().regex(CV_KEY, "Upload your CV again"),
   // Labels from the drop-down (src/lib/job-titles.json), stored in the list's own spelling.
   roles: z

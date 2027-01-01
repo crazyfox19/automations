@@ -1,10 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import { CheckIcon } from "@/components/CheckIcon";
+import { GoogleButton } from "@/components/GoogleButton";
+import { Meter } from "@/components/Meter";
+import { useTimeLeft } from "@/components/useTimeLeft";
 import { BOARDS } from "@/components/landing/shared";
 import { JOB_TITLE_GROUPS, JOB_TITLES } from "@/lib/job-titles";
+import type { Quota } from "@/lib/limits";
 import { MAX_CV_BYTES, MAX_LOCATIONS, MAX_ROLES, cvTypeFromName, sniffCvType, type CvMime } from "@/lib/validation";
 
 type Stage = "idle" | "uploading" | "starting";
@@ -458,11 +463,60 @@ function PlaceField({ disabled, onPick }: { disabled?: boolean; onPick: (place: 
   );
 }
 
-export function SearchForm() {
+/** "3 of 5 searches left today" above the button. */
+function SearchesLeft({ quota }: { quota: Quota }) {
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl bg-glacier px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-[18px]">
+      <div>
+        <p className="text-[15px] font-semibold text-ink">
+          {quota.left} of {quota.limit} searches left today
+        </p>
+        <p className="text-sm text-steel-deep">Back to {quota.limit} at midnight, Lagos time</p>
+      </div>
+      <Meter left={quota.left} limit={quota.limit} wide />
+    </div>
+  );
+}
+
+function LimitReached({ quota, latest, onReset }: { quota: Quota; latest: Latest; onReset: () => void }) {
+  const timeLeft = useTimeLeft(quota, onReset);
+  return (
+    <div role="status" className="flex flex-col gap-2.5 rounded-xl bg-glacier-2 px-4 py-3.5 sm:flex-row-reverse sm:items-start sm:justify-between sm:gap-8 sm:px-[18px]">
+      <Meter left={0} limit={quota.limit} wide />
+      <div className="text-[15px] leading-relaxed text-ink">
+        <p className="font-semibold">That’s your {quota.limit} searches for today.</p>
+        <p>
+          You can search again after midnight, Lagos time, in {timeLeft}.
+          {latest?.dailyEmails !== false && " Your 7:00 email still comes tomorrow."}
+        </p>
+        {latest && (
+          <Link href={`/results/${latest.id}`} className={`mt-1 inline-block rounded font-semibold text-navy underline-offset-4 hover:underline ${focusRing}`}>
+            Open your latest results
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type Latest = { id: string; dailyEmails: boolean } | null;
+type Props = {
+  /** Null locks the form behind "Sign in to search". */
+  account: { name: string; email: string } | null;
+  /** Searches left today; null for the owner, who has no limit. */
+  quota?: Quota | null;
+  /** The person's newest search. */
+  latest?: Latest;
+  /** The session isn't known yet: the form is locked, without asking anyone to sign in. */
+  loading?: boolean;
+};
+
+export function SearchForm({ account, quota = null, latest = null, loading = false }: Props) {
   const router = useRouter();
   const ids = {
     name: useId(),
     email: useId(),
+    emailHint: useId(),
     cv: useId(),
     error: useId(),
     remote: useId(),
@@ -482,6 +536,24 @@ export function SearchForm() {
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
+
+  // Set when the server says there are none left (another tab may have used them); newer page data replaces it.
+  const [refused, setRefused] = useState<{ instead: Quota | null; quota: Quota } | null>(null);
+  const shownQuota = refused && refused.instead === quota ? refused.quota : quota;
+  const limitReached = shownQuota?.left === 0;
+  const refresh = useCallback(() => router.refresh(), [router]);
+
+  // Next keeps this page, hidden, while the results page is open. Coming back finds the form ready, not still
+  // "Starting search…", and asks the server again how many searches are left.
+  const wasHidden = useRef(false);
+  useEffect(() => {
+    if (wasHidden.current) refresh();
+    wasHidden.current = false;
+    return () => {
+      wasHidden.current = true;
+      setStage("idle");
+    };
+  }, [refresh]);
 
   const busy = stage !== "idle";
   const roleLimit = roles.length >= MAX_ROLES;
@@ -516,6 +588,8 @@ export function SearchForm() {
         }),
       });
       const sign = await signRes.json().catch(() => ({}));
+      // The session ended: the new page data shows "Sign in to search".
+      if (signRes.status === 401) refresh();
       if (!signRes.ok) throw new Error(sign.error ?? "Your CV could not be uploaded. Try again.");
       await uploadToR2(sign.uploadUrl, picked.file, picked.type, (pct) => {
         if (current()) setUpload({ status: "uploading", progress: pct });
@@ -585,7 +659,6 @@ export function SearchForm() {
     setError(null);
     const form = new FormData(e.currentTarget);
     const name = String(form.get("name") ?? "").trim();
-    const email = String(form.get("email") ?? "").trim();
 
     if (!file) return setError(fileError ?? "Add your CV (PDF or DOCX, up to 5 MB).");
     if (roles.length === 0) return setError("Choose at least one job title from the list.");
@@ -608,7 +681,6 @@ export function SearchForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          email,
           cvKey,
           roles,
           places: places.map((p) => p.id),
@@ -616,6 +688,12 @@ export function SearchForm() {
         }),
       });
       const data = await res.json();
+      if (res.status === 429) {
+        setRefused({ instead: quota, quota: data });
+        setStage("idle");
+        return;
+      }
+      if (res.status === 401) refresh();
       if (!res.ok) throw new Error(data.error ?? "The search could not start.");
       router.push(`/results/${data.searchId}`);
     } catch (err) {
@@ -627,10 +705,23 @@ export function SearchForm() {
   const fileExt = file ? (file.type === "application/pdf" ? "PDF" : "DOCX") : "CV";
 
   return (
+    <div className="flex flex-col gap-[22px] rounded-2xl border border-steel bg-white p-5 shadow-soft sm:gap-7 sm:p-10">
+      {!account && !loading && (
+        <div className="rounded-xl bg-navy p-[18px] text-white sm:p-6">
+          <h3 className="text-[1.375rem] font-semibold tracking-tight sm:text-2xl">Sign in to search</h3>
+          <p className="mt-3 max-w-[36rem] text-[15px] leading-relaxed text-glacier">
+            Searching needs a Google sign-in, so your matches reach you and no one else. It’s free: 5 searches a day.
+          </p>
+          <div className="mt-4">
+            <GoogleButton className="h-[3.25rem] w-full px-6 text-base sm:w-auto" />
+          </div>
+        </div>
+      )}
     <form
       onSubmit={onSubmit}
       aria-describedby={error ? ids.error : undefined}
-      className="flex flex-col gap-[22px] rounded-2xl border border-steel bg-white p-5 shadow-soft sm:gap-7 sm:p-10"
+      inert={!account}
+      className={`flex flex-col gap-[22px] sm:gap-7 ${account ? "" : "opacity-40"}`}
     >
       <div className="grid gap-[22px] sm:grid-cols-2 sm:gap-4">
         <div>
@@ -644,6 +735,7 @@ export function SearchForm() {
             maxLength={120}
             autoComplete="name"
             placeholder="Your full name"
+            defaultValue={account?.name}
             className={inputClass}
           />
         </div>
@@ -651,16 +743,21 @@ export function SearchForm() {
           <label htmlFor={ids.email} className={labelClass}>
             Email
           </label>
-          <input
-            id={ids.email}
-            name="email"
-            type="email"
-            required
-            maxLength={254}
-            autoComplete="email"
-            placeholder="you@example.com"
-            className={inputClass}
-          />
+          <div className="flex h-[3.25rem] items-center gap-3 rounded-[10px] border border-glacier-3 bg-glacier px-4">
+            <input
+              id={ids.email}
+              type="email"
+              readOnly
+              value={account?.email ?? ""}
+              placeholder="Your Google email"
+              aria-describedby={ids.emailHint}
+              className={`min-w-0 flex-1 truncate rounded bg-transparent text-base text-ink placeholder:text-steel-deep ${focusRing}`}
+            />
+            <span className="shrink-0 text-sm text-steel-deep">From Google</span>
+          </div>
+          <p id={ids.emailHint} className="mt-2 text-sm text-steel-deep">
+            Your matches go here. It’s the email on your Google account.
+          </p>
         </div>
       </div>
 
@@ -802,25 +899,35 @@ export function SearchForm() {
         </p>
       )}
 
+      {shownQuota &&
+        (limitReached ? (
+          <LimitReached quota={shownQuota} latest={latest} onReset={refresh} />
+        ) : (
+          <SearchesLeft quota={shownQuota} />
+        ))}
+
       <div className="flex flex-col items-center gap-3">
         <button
           type="submit"
-          disabled={busy}
-          className={`inline-flex h-14 w-full items-center justify-center rounded-full bg-lemon px-8 text-[17px] font-semibold text-navy transition-[background-color,transform] duration-200 hover:bg-lemon-dark active:scale-[0.985] disabled:cursor-wait disabled:bg-lemon-dark ${focusRing}`}
+          disabled={busy || limitReached}
+          className={`inline-flex h-14 w-full items-center justify-center rounded-full px-8 text-[17px] font-semibold text-navy transition-[background-color,transform] duration-200 ${limitReached ? "cursor-not-allowed bg-glacier-2" : "bg-lemon hover:bg-lemon-dark active:scale-[0.985] disabled:cursor-wait disabled:bg-lemon-dark"} ${focusRing}`}
         >
-          {stage === "uploading"
+          {limitReached ? "Search again after midnight" : stage === "uploading"
             ? `Uploading CV… ${upload?.progress ?? 0}%`
             : stage === "starting"
               ? "Starting search…"
               : "Search jobs"}
         </button>
         <p className="text-center text-sm text-steel-deep">
-          Searches {BOARDS.length} job boards worldwide. Results in about 10 seconds.
+          {limitReached
+            ? `0 of ${shownQuota.limit} searches left today.`
+            : `Searches ${BOARDS.length} job boards worldwide. Results in about 10 seconds.`}
         </p>
       </div>
       <p className="sr-only" aria-live="polite">
         {stage === "uploading" ? "Uploading CV" : stage === "starting" ? "Starting search" : ""}
       </p>
     </form>
+    </div>
   );
 }

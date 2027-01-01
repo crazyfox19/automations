@@ -1,11 +1,48 @@
+import { unstable_rethrow } from "next/navigation";
+import { Suspense } from "react";
 import { Reveal } from "@/components/Reveal";
 import { SearchForm } from "@/components/SearchForm";
+import { db } from "@/lib/db";
+import { searchQuota } from "@/lib/limits";
+import { getAccount } from "@/lib/session";
 
 const NEXT = [
   { when: "In about 10 seconds", what: "your results page fills with scored roles." },
   { when: "Every morning at 7:00", what: "new matches land in your inbox." },
   { when: "Whenever a role takes email applications", what: "the email is written, ready to open in your Gmail." },
 ];
+
+async function loadForm() {
+  const account = await getAccount();
+  if (!account) return null;
+  const [quota, latest] = await Promise.all([
+    searchQuota(account),
+    db().search.findFirst({
+      where: { userId: account.id },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, dailyEmails: true },
+    }),
+  ]);
+  return { account, quota, latest };
+}
+
+/** The form for whoever is signed in, or locked behind "Sign in to search". */
+async function AccountSearchForm() {
+  const form = await loadForm().catch((error) => {
+    unstable_rethrow(error);
+    console.error("loading the search form failed", error);
+    return "failed" as const;
+  });
+  if (form === "failed") {
+    return (
+      <p role="alert" className="rounded-2xl border border-steel bg-white p-5 font-medium text-ink shadow-soft sm:p-10">
+        Search is not available right now. Reload the page in a minute.
+      </p>
+    );
+  }
+  if (!form) return <SearchForm account={null} />;
+  return <SearchForm key={form.account.id} {...form} />;
+}
 
 export function SearchSection() {
   return (
@@ -43,7 +80,9 @@ export function SearchSection() {
           </div>
         </div>
         <div data-reveal className="order-2">
-          <SearchForm />
+          <Suspense fallback={<SearchForm account={null} loading />}>
+            <AccountSearchForm />
+          </Suspense>
         </div>
       </Reveal>
     </section>

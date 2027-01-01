@@ -1,3 +1,4 @@
+import { db } from "./db";
 import { deleteObject, headObject, readFirstBytes } from "./r2";
 import { CV_TYPES, MAX_CV_BYTES, sniffCvType } from "./validation";
 
@@ -14,6 +15,15 @@ export async function checkUploadedCv(key: string): Promise<"ok" | "missing" | "
     return "invalid";
   }
   return "ok";
+}
+
+/** False when this CV already belongs to someone else's search, so a key can't be used to reach another person's CV. */
+export async function mayUseCv(key: string, userId: string) {
+  const other = await db().search.findFirst({
+    where: { cvKey: key, OR: [{ userId: null }, { userId: { not: userId } }] },
+    select: { id: true },
+  });
+  return !other;
 }
 
 export const CV_CHECK_ERRORS = {

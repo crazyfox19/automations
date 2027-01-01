@@ -1,6 +1,7 @@
-import { getImageProps } from "next/image";
 import Link from "next/link";
-import { MobileMenu } from "./MobileMenu";
+import { Suspense } from "react";
+import { HeaderAccount, HeaderAccountLoading } from "@/components/HeaderAccount";
+import { DeskDrawing } from "./DeskDrawing";
 import { BOARDS, focusOnDark } from "./shared";
 
 const NAV = [
@@ -9,31 +10,14 @@ const NAV = [
   { href: "#questions", label: "Questions" },
 ];
 
-const ALT =
-  "Pencil drawing: a person at a desk at dawn with a laptop, coffee and a printed CV, looking out over a skyline of London, Toronto and Dubai.";
-
-/** One drawing for wide screens (scene on the right) and one for phones (scene below the copy). */
-function HeroDrawing() {
-  const common = { alt: ALT, sizes: "100vw", quality: 75 };
-  const {
-    props: { srcSet: wide },
-  } = getImageProps({ ...common, src: "/images/hero-desk-dawn.png", width: 1312, height: 816 });
-  const {
-    props: { srcSet: tall, ...rest },
-  } = getImageProps({ ...common, src: "/images/hero-desk-dawn-mobile.png", width: 720, height: 1456 });
-
+function StartLink() {
   return (
-    <picture>
-      <source media="(min-width: 1024px)" srcSet={wide} />
-      <img
-        {...rest}
-        srcSet={tall}
-        alt={ALT}
-        loading="eager"
-        fetchPriority="high"
-        className="drawing-settle absolute inset-0 h-full w-full object-cover object-bottom lg:object-[70%_50%]"
-      />
-    </picture>
+    <a
+      href="#search"
+      className={`rounded-full bg-lemon px-3.5 py-2 text-[15px] font-semibold text-navy transition-[background-color,transform] duration-200 hover:bg-lemon-dark active:scale-[0.97] lg:px-[18px] lg:py-2.5 ${focusOnDark}`}
+    >
+      Start<span className="hidden lg:inline"> a search</span>
+    </a>
   );
 }
 
@@ -41,7 +25,7 @@ export function Hero() {
   return (
     <div className="relative isolate flex min-h-[57.5rem] flex-col overflow-clip bg-navy text-white lg:min-h-[56.25rem]">
       <div className="absolute inset-0 -z-10">
-        <HeroDrawing />
+        <DeskDrawing className="drawing-settle absolute inset-0 h-full w-full object-cover object-bottom lg:object-[70%_50%]" />
         {/* Ink fades that keep type readable: down from the top on phones, from the left on wide screens. */}
         <div
           aria-hidden
@@ -58,31 +42,19 @@ export function Hero() {
           <Link href="/" className={`rounded text-[17px] font-semibold tracking-tight sm:text-lg ${focusOnDark}`}>
             Job Search
           </Link>
-          <div className="hidden items-center gap-8 lg:flex">
+          <div className="flex items-center gap-4 lg:gap-8">
             {NAV.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
-                className={`rounded py-2 text-[15px] text-white underline-offset-[6px] decoration-lemon decoration-2 transition-colors hover:underline ${focusOnDark}`}
+                className={`hidden rounded py-2 text-[15px] text-white underline-offset-[6px] decoration-lemon decoration-2 transition-colors hover:underline lg:inline ${focusOnDark}`}
               >
                 {item.label}
               </a>
             ))}
-            <a
-              href="#search"
-              className={`rounded-full bg-lemon px-[18px] py-2.5 text-[15px] font-semibold text-navy transition-[background-color,transform] duration-200 hover:bg-lemon-dark active:scale-[0.97] ${focusOnDark}`}
-            >
-              Start a search
-            </a>
-          </div>
-          <div className="flex items-center gap-4 lg:hidden">
-            <MobileMenu items={NAV} />
-            <a
-              href="#search"
-              className={`rounded-full bg-lemon px-3.5 py-2 text-[15px] font-semibold text-navy transition-[background-color,transform] duration-200 hover:bg-lemon-dark active:scale-[0.97] ${focusOnDark}`}
-            >
-              Start
-            </a>
+            <Suspense fallback={<HeaderAccountLoading />}>
+              <HeaderAccount signedOutExtra={<StartLink />} />
+            </Suspense>
           </div>
         </nav>
       </header>
