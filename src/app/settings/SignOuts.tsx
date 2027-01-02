@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { signOutDevice, signOutHere, signOutOthers, type Result } from "./actions";
-import { useAnnounce } from "./Announcer";
+import { useAnnounce } from "@/components/Announcer";
 import { button, heading } from "./styles";
 
 export type Device = { id: string; name: string; handheld: boolean; signedIn: [day: string, time: string]; here: boolean };

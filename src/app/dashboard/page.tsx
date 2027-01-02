@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Announcer } from "@/components/Announcer";
 import { Footer } from "@/components/Footer";
 import { PageHeader } from "@/components/PageHeader";
 import { hasAnyCv, savedCv } from "@/lib/account-cv";
@@ -10,6 +11,7 @@ import { letterQuota, searchQuota } from "@/lib/limits";
 import { getAccount, type Account } from "@/lib/session";
 import { MIN_SCORE } from "@/lib/validation";
 import { DailyEmail } from "./DailyEmail";
+import { DailyState } from "./DailyState";
 import { LeftToday } from "./LeftToday";
 import { PastSearches, type PastSearch } from "./PastSearches";
 import { YourCv, type CvFacts } from "./YourCv";
@@ -76,7 +78,7 @@ async function loadSearches(account: Account) {
       extraRoles: s.extraRoles,
       places: s.locations,
       remoteOnly: s.remoteOnly,
-      emailsDaily: i === 0 && s.dailyEmails,
+      newest: i === 0,
       matches: found?._count ?? 0,
       best: found?._max.score ?? null,
       state: running ? "running" : (unfinished && !found) || ["failed", "no_cv_text"].includes(s.status) ? "failed" : "done",
@@ -117,33 +119,37 @@ async function Dashboard() {
   ]);
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:items-start lg:gap-8">
-      <div className="contents lg:flex lg:flex-col lg:gap-5">
-        <div className="order-4 lg:order-none">
-          <PastSearches searches={rows} total={total} />
-        </div>
-        {newest && (
-          <div className="order-3 lg:order-none">
-            <DailyEmail key={newest.id} on={newest.dailyEmails} email={account.email} />
+    <Announcer>
+      <DailyState on={newest?.dailyEmails ?? false} searchId={newest?.id}>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:items-start lg:gap-8">
+          <div className="contents lg:flex lg:flex-col lg:gap-5">
+            <div className="order-4 lg:order-none">
+              <PastSearches searches={rows} total={total} />
+            </div>
+            {newest && (
+              <div className="order-3 lg:order-none">
+                <DailyEmail email={account.email} />
+              </div>
+            )}
           </div>
-        )}
-      </div>
-      <div className="contents lg:flex lg:flex-col lg:gap-6">
-        <div className="order-2">
-          <YourCv
-            cv={cv && { name: cv.name, size: cv.size, savedOn: shortDate(cv.savedAt), savedAt: cv.savedAt.toISOString() }}
-            canDelete={anyCv}
-            newestHasNoPlace={newest !== null && newest.locations.length === 0}
-            facts={facts}
-          />
-        </div>
-        {searches && letters && (
-          <div className="order-1 lg:order-3">
-            <LeftToday searches={searches} letters={letters} />
+          <div className="contents lg:flex lg:flex-col lg:gap-6">
+            <div className="order-2">
+              <YourCv
+                cv={cv && { name: cv.name, size: cv.size, savedOn: shortDate(cv.savedAt), savedAt: cv.savedAt.toISOString() }}
+                canDelete={anyCv}
+                newestHasNoPlace={newest !== null && newest.locations.length === 0}
+                facts={facts}
+              />
+            </div>
+            {searches && letters && (
+              <div className="order-1 lg:order-3">
+                <LeftToday searches={searches} letters={letters} />
+              </div>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      </DailyState>
+    </Announcer>
   );
 }
 

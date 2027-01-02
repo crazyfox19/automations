@@ -2,10 +2,8 @@
 
 import { useEffect } from "react";
 import { Switch } from "@/components/Switch";
-import { useDailyEmails } from "@/components/useDailyEmails";
-import { useAnnounce } from "./Announcer";
-
-const FAILED = "That didn’t save. Check your connection and try again.";
+import { DAILY_FAILED, useDailyEmails } from "@/components/useDailyEmails";
+import { useAnnounce } from "@/components/Announcer";
 
 /** The dashboard's daily email switch, here with its state in words. Off and locked until there is a search to run. */
 export function DailyMatches({ on: initial, email, hasSearch }: { on: boolean; email: string; hasSearch: boolean }) {
@@ -13,7 +11,7 @@ export function DailyMatches({ on: initial, email, hasSearch }: { on: boolean; e
   const say = useAnnounce();
   useEffect(() => {
     if (state === "saved") say("Saved");
-    if (state === "failed") say(FAILED);
+    if (state === "failed") say(DAILY_FAILED);
   }, [state, say]);
   return (
     <>
@@ -34,10 +32,10 @@ export function DailyMatches({ on: initial, email, hasSearch }: { on: boolean; e
           <span aria-hidden className="text-[15px] font-medium">
             {on ? "On" : "Off"}
           </span>
-          <Switch on={on} onClick={turn} busy={state === "busy"} disabled={!hasSearch} labelledBy="daily-heading" describedBy="daily-about" />
+          <Switch on={on} onClick={() => turn()} busy={state === "busy"} disabled={!hasSearch} labelledBy="daily-heading" describedBy="daily-about" />
         </div>
       </div>
-      {state === "failed" && <p className="mt-2 text-sm font-medium text-danger">{FAILED}</p>}
+      {state === "failed" && <p className="mt-2 text-sm font-medium text-danger">{DAILY_FAILED}</p>}
     </>
   );
 }

@@ -1,11 +1,14 @@
 "use client";
 
 import { Switch } from "@/components/Switch";
-import { useDailyEmails } from "@/components/useDailyEmails";
+import { DAILY_FAILED } from "@/components/useDailyEmails";
+import { useDaily } from "./DailyState";
 import { card } from "./styles";
 
-export function DailyEmail({ on: initial, email }: { on: boolean; email: string }) {
-  const { on, state, turn } = useDailyEmails(initial);
+export function DailyEmail({ email }: { email: string }) {
+  const { on, state: latest, from, press } = useDaily();
+  // Presses on the search's row are answered there.
+  const state = from === "card" ? latest : "idle";
   return (
     <section aria-labelledby="daily-heading" className={`${card} p-5 sm:p-7`}>
       <div className="flex items-center justify-between gap-4">
@@ -16,7 +19,7 @@ export function DailyEmail({ on: initial, email }: { on: boolean; email: string 
           <span aria-live="polite" className="text-sm text-steel-deep">
             {state === "saved" ? "Saved" : ""}
           </span>
-          <Switch on={on} onClick={turn} busy={state === "busy"} labelledBy="daily-heading" describedBy="daily-about" />
+          <Switch on={on} onClick={() => press("card")} busy={latest === "busy"} labelledBy="daily-heading" describedBy="daily-about" />
         </div>
       </div>
       <p id="daily-about" className="mt-2 text-[15px] leading-relaxed [overflow-wrap:anywhere] sm:mt-3">
@@ -24,7 +27,7 @@ export function DailyEmail({ on: initial, email }: { on: boolean; email: string 
       </p>
       {state === "failed" && (
         <p role="alert" className="mt-2 text-sm font-medium text-danger">
-          That didn’t save. Check your connection and try again.
+          {DAILY_FAILED}
         </p>
       )}
     </section>

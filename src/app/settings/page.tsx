@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { deviceName } from "@/lib/device";
 import { getAccount } from "@/lib/session";
 import { MIN_SCORE } from "@/lib/validation";
-import { Announcer } from "./Announcer";
+import { Announcer } from "@/components/Announcer";
 import { DailyMatches } from "./DailyMatches";
 import { DeleteAccount } from "./DeleteAccount";
 import { Devices, SignOutHere } from "./SignOuts";
