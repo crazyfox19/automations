@@ -1,7 +1,6 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
-import { Reveal } from "@/components/Reveal";
 import { SearchForm, type Prefill } from "@/components/SearchForm";
 import { savedCv } from "@/lib/account-cv";
 import { shortDate } from "@/lib/dates";
@@ -10,12 +9,7 @@ import { resolvePlaces } from "@/lib/places";
 import { db } from "@/lib/db";
 import { searchQuota } from "@/lib/limits";
 import { getAccount } from "@/lib/session";
-
-const NEXT = [
-  { when: "In about 10 seconds", what: "your results page fills with scored roles." },
-  { when: "Every morning at 7:00", what: "new matches land in your inbox." },
-  { when: "Whenever you find one you like", what: "your application is written in one tap." },
-];
+import { heading, wrap } from "./shared";
 
 type Params = { searchParams: PageProps<"/">["searchParams"] };
 
@@ -63,7 +57,7 @@ async function AccountSearchForm(params: Params) {
   });
   if (form === "failed") {
     return (
-      <p role="alert" className="rounded-2xl border border-steel bg-white p-5 font-medium text-ink shadow-soft sm:p-10">
+      <p role="alert" className="rounded-[2.125rem] bg-white p-[clamp(1.25rem,3vw,2.375rem)] font-medium text-ink shadow-soft">
         Search is not available right now. Reload the page in a minute.
       </p>
     );
@@ -75,44 +69,29 @@ async function AccountSearchForm(params: Params) {
 export function SearchSection({ searchParams }: Params) {
   return (
     <section
-      id="search"
       aria-labelledby="search-heading"
-      className="surface surface-light scroll-mt-4 px-4 py-24 sm:px-8 lg:py-40"
+      className={`${wrap} grid grid-cols-1 items-start gap-9 pt-[7.5rem] wide:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] wide:gap-20`}
     >
-      <Reveal className="mx-auto grid max-w-[86rem] grid-cols-1 gap-7 lg:grid-cols-[29.375rem_minmax(0,1fr)] lg:gap-24">
-        <div className="contents lg:flex lg:flex-col lg:gap-10">
-          <h2
-            id="search-heading"
-            data-reveal
-            className="order-1 text-2xl leading-[1.2] font-medium tracking-[-0.02em] sm:text-[2rem]"
-          >
-            <span className="block text-steel-deep">Tell it what you&rsquo;re after.</span>
-            <span className="block text-ink">It does the searching.</span>
-          </h2>
-          <div data-reveal className="order-3 flex flex-col gap-2.5 lg:gap-10">
-            <p className="text-base leading-[1.55] text-ink sm:text-[17px]">
-              Your CV is kept in a private store. The search gets a link to it that stops working
-              after 7 days, and nothing is ever sent to an employer for you.
-            </p>
-            <div>
-              <h3 className="mb-3.5 hidden text-[17px] font-semibold text-ink lg:block">After you press Search</h3>
-              <ul className="flex flex-col gap-2.5 lg:gap-3.5">
-                {NEXT.map((item) => (
-                  <li key={item.when} className="rounded-xl bg-glacier-2/90 px-3.5 py-3 text-[15px] text-ink lg:px-[18px] lg:py-3.5">
-                    <strong className="block font-semibold">{item.when}</strong>
-                    {item.what}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div data-reveal className="order-2">
+      <div>
+        <h2 id="search-heading" className={`${heading} text-navy`}>
+          Tell it what you’re after.
+        </h2>
+        <p className="max-w-[24em] pt-6 text-xl">
+          It does the searching. Your results are ready in about 10 seconds, and new ones come every morning at 7:00.
+        </p>
+      </div>
+      {/* Every "Start a search" and "New search" link lands on the form itself. */}
+      <div id="search" className="scroll-mt-6 wide:scroll-mt-16">
+        <div className="scroll-up">
           <Suspense fallback={<SearchForm account={null} loading />}>
             <AccountSearchForm searchParams={searchParams} />
           </Suspense>
         </div>
-      </Reveal>
+        <p className="px-[clamp(1.25rem,3vw,2.375rem)] pt-6 text-[0.9375rem] text-steel-deep">
+          Your CV is kept in a private store. The search gets a link to it that stops working after 7 days, and nothing
+          is ever sent to an employer for you.
+        </p>
+      </div>
     </section>
   );
 }

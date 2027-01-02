@@ -1,4 +1,4 @@
-import { Reveal } from "@/components/Reveal";
+import { focusOnLight, heading, wrap } from "./shared";
 
 const QUESTIONS = [
   {
@@ -41,36 +41,31 @@ const QUESTIONS = [
 
 export function Faq() {
   return (
-    <section id="questions" aria-labelledby="faq-heading" className="surface surface-light scroll-mt-4 px-4 py-24 sm:px-8 lg:py-40">
-      <Reveal className="mx-auto flex max-w-[86rem] flex-col gap-5 lg:flex-row lg:gap-8">
-        <div className="flex flex-col gap-4 lg:w-[27.5rem] lg:shrink-0">
-          <h2 id="faq-heading" data-reveal className="text-[2.5rem] leading-none font-semibold tracking-[-0.03em] text-ink lg:text-[3.5rem]">
-            Questions
-          </h2>
-          <p data-reveal className="hidden max-w-80 text-[17px] leading-normal text-ink lg:block">
-            Anything else, reply to any digest and it reaches a person.
-          </p>
-        </div>
-        <div data-reveal className="flex flex-1 flex-col gap-1.5 lg:gap-2">
-          {QUESTIONS.map((item, i) => (
-            <details
-              key={item.q}
-              name="faq"
-              open={i === 0}
-              className="group rounded-2xl bg-glacier-2 text-navy transition-colors duration-300 open:bg-lemon"
+    <section
+      id="questions"
+      aria-labelledby="faq-heading"
+      className={`${wrap} grid grid-cols-1 gap-9 py-[8.125rem] wide:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] wide:gap-20`}
+    >
+      <div>
+        <h2 id="faq-heading" className={`${heading} text-navy`}>
+          Questions
+        </h2>
+        <p className="hidden max-w-[20em] pt-6 text-xl wide:block">
+          Anything else, reply to any digest and it reaches a person.
+        </p>
+      </div>
+      <div className="grid content-start gap-3">
+        {QUESTIONS.map((item, i) => (
+          <details key={item.q} name="faq" open={i === 0} className="group rounded-[1.375rem] bg-white">
+            <summary
+              className={`cursor-pointer rounded-[1.375rem] px-[1.625rem] py-[1.375rem] text-xl font-semibold tracking-[-0.02em] text-navy group-open:pb-2.5 ${focusOnLight}`}
             >
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-2xl p-5 text-lg font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy sm:p-6 sm:text-xl [&::-webkit-details-marker]:hidden">
-                {item.q}
-                <span aria-hidden className="relative size-5 shrink-0">
-                  <span className="absolute top-1/2 left-0 h-0.5 w-5 -translate-y-1/2 rounded bg-navy" />
-                  <span className="absolute top-0 left-1/2 h-5 w-0.5 -translate-x-1/2 rounded bg-navy transition-transform duration-300 group-open:scale-y-0" />
-                </span>
-              </summary>
-              <p className="max-w-[38.75rem] px-5 pb-5 text-base leading-[1.55] sm:px-6 sm:pb-6 sm:text-[17px]">{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </Reveal>
+              {item.q}
+            </summary>
+            <p className="px-[1.625rem] pb-[1.375rem]">{item.a}</p>
+          </details>
+        ))}
+      </div>
     </section>
   );
 }

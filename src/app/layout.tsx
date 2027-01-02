@@ -7,7 +7,7 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const title = "Job Search: tech jobs anywhere, matched to your CV";
+const title = "Job Search: tech jobs anywhere, matched to you";
 const description =
   "Pick your tech roles and add your CV if you like. Every morning at 7:00 you get matching jobs from anywhere in the world, scored out of 100. With a CV, we write your application when you ask.";
 
@@ -26,11 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} h-full antialiased`} suppressHydrationWarning>
-      <head>
-        {/* Marks that scripts run, so entrance animations may hold content back until it is in view. */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
-      </head>
+    <html lang="en" className={`${geistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );

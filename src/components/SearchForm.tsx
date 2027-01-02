@@ -25,14 +25,17 @@ type UploadState = {
 type Suggestion = { id: string; label: string; name: string; detail: string };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
-const inputClass = `h-[3.25rem] w-full rounded-[10px] border border-steel bg-white px-4 text-base text-ink placeholder:text-steel-deep transition-[border-color,box-shadow] duration-150 hover:border-steel-deep focus:border-navy ${focusRing}`;
-const labelClass = "mb-2 block text-sm font-semibold text-ink";
-// The radius is half the one-line height, so one line is a pill and a long title wraps into a rounded box.
+const inputClass = `h-[3.375rem] w-full rounded-2xl bg-field px-4 text-base font-medium text-ink placeholder:text-steel-deep ${focusRing}`;
+const labelClass = "mb-2 block text-[1.0625rem] font-semibold text-navy";
+// A chip sits 5px inside its field, so its corners follow the field's.
 const chipBase =
-  "inline-flex min-h-11 min-w-0 items-center gap-2 rounded-[1.375rem] px-4 py-2 text-left text-[15px] leading-snug font-medium [overflow-wrap:anywhere] transition-[background-color,color,border-color,transform,opacity] duration-150 active:scale-[0.97]";
+  "inline-flex min-h-11 min-w-0 items-center gap-2 rounded-[11px] px-3.5 py-2 text-left text-[15px] leading-snug font-medium [overflow-wrap:anywhere] transition-[background-color,color,border-color,transform,opacity] duration-150 active:scale-[0.97]";
 const chipPair = "inline-flex min-w-0 max-w-full";
 const chipOn = "bg-navy text-white";
-const chipOff = "border border-steel bg-white text-ink hover:border-navy";
+const chipOff = "bg-white text-ink hover:bg-glacier";
+
+/** Where the search bar at the top of the page stops when it opens this field: the list below it is in view too. */
+const fieldStop = "scroll-mt-[28svh]";
 
 /** Characters kept at the end of a long file name, so "…FINAL_v3 (1).pdf" stays readable. */
 const TAIL = 14;
@@ -57,7 +60,7 @@ function RemovableChip({ label, onRemove }: { label: string; onRemove: () => voi
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${label}`}
-        className={`inline-flex min-h-11 min-w-10 shrink-0 items-center justify-center rounded-r-[1.375rem] bg-navy-2 text-white transition-colors hover:bg-ink ${focusRing}`}
+        className={`inline-flex min-h-11 min-w-10 shrink-0 items-center justify-center rounded-r-[11px] bg-navy-2 text-white transition-colors hover:bg-ink ${focusRing}`}
       >
         <span aria-hidden>×</span>
       </button>
@@ -187,11 +190,13 @@ function JobTitlePicker({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
       }}
+      className="rounded-2xl bg-field"
     >
       {/* The list opens right under the box, over the chosen titles. */}
       <div className="relative">
         <input
           id={ids.input}
+          data-search-field="jobs"
           role="combobox"
           aria-labelledby={labelId}
           aria-describedby={hintId}
@@ -212,7 +217,7 @@ function JobTitlePicker({
           }}
           onClick={() => setOpen(true)}
           onKeyDown={onKey}
-          className={`${inputClass} pr-12`}
+          className={`${inputClass} ${fieldStop} pr-12 text-ellipsis`}
         />
         <svg
           aria-hidden
@@ -288,7 +293,8 @@ function JobTitlePicker({
         )}
       </span>
       {chosen.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2.5">
+        // The space on top keeps the chosen titles off the box's focus outline.
+        <div className="flex flex-wrap gap-1.5 px-[5px] pt-2 pb-[5px]">
           {chosen.map((label) => (
             <RemovableChip key={label} label={label} onRemove={() => change(label)} />
           ))}
@@ -373,25 +379,27 @@ function PlaceField({ disabled, onPick }: { disabled?: boolean; onPick: (place: 
     return (
       <button
         type="button"
+        data-search-field="where"
         disabled={disabled}
         onClick={() => {
           setOpen(true);
           // Lets the server load its place list while the first letters are typed.
           void fetch("/api/places?q=").catch(() => {});
         }}
-        className={`${chipBase} ${chipOff} disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+        className={`${chipBase} ${chipOff} ${fieldStop} disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
       >
         + Add a country or city
       </button>
     );
   }
   return (
-    <span className="relative flex w-full gap-2 sm:w-auto">
+    <span className="relative flex w-full gap-1.5">
       <label htmlFor={ids.input} className="sr-only">
         Add a country or city
       </label>
       <input
         id={ids.input}
+        data-search-field="where"
         autoFocus
         role="combobox"
         aria-expanded={showList && options.length > 0}
@@ -407,7 +415,7 @@ function PlaceField({ disabled, onPick }: { disabled?: boolean; onPick: (place: 
         onKeyDown={onKey}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        className={`h-11 min-w-0 flex-1 rounded-full border border-navy bg-white px-4 text-[15px] text-ink placeholder:text-steel-deep sm:w-72 ${focusRing}`}
+        className={`h-11 min-w-0 flex-1 rounded-[11px] bg-white px-3.5 text-[15px] text-ink placeholder:text-steel-deep ${fieldStop} ${focusRing}`}
       />
       <button
         type="button"
@@ -418,7 +426,7 @@ function PlaceField({ disabled, onPick }: { disabled?: boolean; onPick: (place: 
         Add
       </button>
       {showList && (
-        <div className="absolute top-full left-0 z-20 mt-2 w-full overflow-hidden rounded-xl border border-steel bg-white py-1.5 shadow-soft sm:w-[26rem] sm:max-w-[calc(100vw-5rem)]">
+        <div className="absolute top-full left-0 z-20 mt-2 w-full overflow-hidden rounded-xl border border-steel bg-white py-1.5 shadow-soft">
           {options.length > 0 ? (
             <ul id={ids.list} role="listbox" aria-label="Places">
               {options.map((place, i) => (
@@ -460,7 +468,7 @@ const refusedFile = (why: string) => `${why} ${why === CV_LIMIT_REACHED ? "Press
 /** "3 of 5 searches left today" above the button. */
 function SearchesLeft({ quota }: { quota: Quota }) {
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl bg-glacier px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-[18px]">
+    <div className="flex flex-col gap-2.5 rounded-2xl bg-field px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-[18px]">
       <div>
         <p className="text-[15px] font-semibold text-ink">
           {quota.left} of {quota.limit} searches left today
@@ -475,7 +483,7 @@ function SearchesLeft({ quota }: { quota: Quota }) {
 function LimitReached({ quota, latest, onReset }: { quota: Quota; latest: Latest; onReset: () => void }) {
   const timeLeft = useTimeLeft(quota, onReset);
   return (
-    <div role="status" className="flex flex-col gap-2.5 rounded-xl bg-glacier-2 px-4 py-3.5 sm:flex-row-reverse sm:items-start sm:justify-between sm:gap-8 sm:px-[18px]">
+    <div role="status" className="flex flex-col gap-2.5 rounded-2xl bg-glacier-2 px-4 py-3.5 sm:flex-row-reverse sm:items-start sm:justify-between sm:gap-8 sm:px-[18px]">
       <Meter left={0} limit={quota.limit} wide />
       <div className="text-[15px] leading-relaxed text-ink">
         <p className="font-semibold">That’s your {quota.limit} searches for today.</p>
@@ -729,19 +737,19 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
 
   const fileExt = file
     ? file.type === "application/pdf" ? "PDF" : "DOCX"
-    : saved ? (saved.name.toLowerCase().endsWith(".docx") ? "DOCX" : "PDF") : "CV";
+    : saved?.name.toLowerCase().endsWith(".docx") ? "DOCX" : "PDF";
   const cvTitle = file?.file.name ?? saved?.name;
 
   return (
-    <div className="flex flex-col gap-[22px] rounded-2xl border border-steel bg-white p-5 shadow-soft sm:gap-7 sm:p-10">
+    <div className="flex flex-col gap-5 rounded-[2.125rem] bg-white p-[clamp(1.25rem,3vw,2.375rem)] text-base leading-normal shadow-[0_30px_60px_-34px_rgb(11_31_58/0.3)]">
       {!account && !loading && (
-        <div className="rounded-xl bg-navy p-[18px] text-white sm:p-6">
+        <div className="rounded-2xl bg-navy p-[18px] text-white sm:p-6">
           <h3 className="text-[1.375rem] font-semibold tracking-tight sm:text-2xl">Sign in to search</h3>
           <p className="mt-3 max-w-[36rem] text-[15px] leading-relaxed text-glacier">
             Searching needs a Google sign-in, so your matches reach you and no one else. It’s free: 5 searches a day.
           </p>
           <div className="mt-4">
-            <GoogleButton className="h-[3.25rem] w-full px-6 text-base sm:w-auto" />
+            <GoogleButton className="h-[3.375rem] w-full rounded-2xl! px-6 text-base sm:w-auto" />
           </div>
         </div>
       )}
@@ -749,9 +757,9 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
         onSubmit={onSubmit}
         aria-describedby={error ? ids.error : undefined}
         inert={!account}
-        className={`flex flex-col gap-[22px] sm:gap-7 ${account ? "" : "opacity-40"}`}
+        className={`flex flex-col gap-5 ${account ? "" : "opacity-40"}`}
       >
-        <div className="grid gap-[22px] sm:grid-cols-2 sm:gap-4">
+        <div className="grid grid-cols-1 gap-5 wide:grid-cols-2">
           <div>
             <label htmlFor={ids.name} className={labelClass}>
               Name
@@ -771,7 +779,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
             <label htmlFor={ids.email} className={labelClass}>
               Email
             </label>
-            <div className="flex h-[3.25rem] items-center gap-3 rounded-[10px] border border-glacier-3 bg-glacier px-4">
+            <div className="flex h-[3.375rem] items-center gap-3 rounded-2xl bg-field px-4">
               <input
                 id={ids.email}
                 type="email"
@@ -779,9 +787,10 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
                 value={account?.email ?? ""}
                 placeholder="Your Google email"
                 aria-describedby={ids.emailHint}
-                className={`min-w-0 flex-1 truncate rounded bg-transparent text-base text-ink placeholder:text-steel-deep ${focusRing}`}
+                className={`min-w-0 flex-1 truncate rounded bg-transparent text-base font-medium text-ink placeholder:text-steel-deep ${focusRing}`}
               />
-              <span className="shrink-0 text-sm text-steel-deep">From Google</span>
+              {/* Only where a whole address fits beside it. The line below says the same. */}
+              <span className="hidden shrink-0 text-sm text-steel-deep sm:inline wide:hidden">From Google</span>
             </div>
             <p id={ids.emailHint} className="mt-2 text-sm text-steel-deep">
               Your matches go here. It’s the email on your Google account.
@@ -789,10 +798,50 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
           </div>
         </div>
 
+        <div className="grid grid-cols-1 items-start gap-5 wide:grid-cols-2">
+          <div>
+            <p id={ids.titles} className={labelClass}>
+              Jobs you want
+            </p>
+            <JobTitlePicker chosen={roles} full={roleLimit} labelId={ids.titles} hintId={`${ids.titles}-hint`} onToggle={toggleRole} />
+            <p id={`${ids.titles}-hint`} className="mt-2.5 text-sm text-steel-deep">
+              {roleLimit
+                ? `That’s the most: ${MAX_ROLES} job titles. Remove one to choose another.`
+                : roles.length > 0
+                  ? `${roles.length} of ${MAX_ROLES} chosen.${file || saved ? " Up to 3 more titles that fit your CV are searched too." : ""}`
+                  : "Choose up to 8: software, data, AI training, design, support, marketing, writing and more."}
+            </p>
+          </div>
+          <fieldset>
+            <legend className={labelClass}>Where</legend>
+            <div className="flex flex-wrap gap-1.5 rounded-2xl bg-field p-[5px]">
+              <button
+                type="button"
+                aria-pressed={places.length === 0}
+                onClick={() => setPlaces([])}
+                className={`${chipBase} ${places.length === 0 ? chipOn : chipOff} ${focusRing}`}
+              >
+                {places.length === 0 && <Check />}
+                Anywhere in the world
+              </button>
+              {places.map((place) => (
+                <RemovableChip
+                  key={place.id}
+                  label={place.label}
+                  onRemove={() => setPlaces((list) => list.filter((p) => p.id !== place.id))}
+                />
+              ))}
+              <PlaceField disabled={placeLimit} onPick={addPlace} />
+            </div>
+            <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
+              {placeLimit
+                ? `That's the most: ${MAX_LOCATIONS} places. Remove one to add another.`
+                : "Type a place and pick it from the list. Add a country to narrow it, like “Delaware US”."}
+            </p>
+          </fieldset>
+        </div>
+
         <div>
-          <label htmlFor={ids.cv} className={labelClass}>
-            CV (optional)
-          </label>
           <div className="relative">
             <label
               htmlFor={ids.cv}
@@ -802,40 +851,43 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
-              className={`flex cursor-pointer items-center gap-4 rounded-[10px] border p-4 ${file ? "sm:pr-28" : ""} transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy ${dragging ? "border-navy bg-glacier" : "border-steel bg-mist hover:bg-glacier/60"}`}
+              className={`flex cursor-pointer flex-col gap-x-4 gap-y-2.5 rounded-2xl py-3.5 pr-4 pl-5 sm:flex-row sm:items-center ${file ? "sm:pr-28" : ""} transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-navy ${dragging ? "bg-glacier-2" : "bg-field hover:bg-glacier"}`}
             >
-              <span
-                aria-hidden
-                className={`flex h-[3.25rem] w-11 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-navy ${file ? "bg-lemon" : "bg-glacier-2"}`}
-              >
-                {fileExt}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                {cvTitle ? (
-                  <span className="flex min-w-0 font-medium text-ink" title={cvTitle}>
-                    <span className="truncate">{cvTitle.slice(0, -TAIL)}</span>
-                    <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">
-                      {cvTitle.slice(-TAIL)}
-                    </span>
+              <span className="flex min-w-0 flex-1 items-center gap-4">
+                {cvTitle && (
+                  <span
+                    aria-hidden
+                    className={`flex h-[3.25rem] w-11 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-navy ${file ? "bg-lemon" : "bg-glacier-2"}`}
+                  >
+                    {fileExt}
                   </span>
-                ) : (
-                  <span className="font-medium text-ink">Drop your CV here, or choose a file</span>
                 )}
-                <span className="text-sm text-steel-deep" aria-live="polite">
-                  {!file
-                    ? saved
-                      ? `Saved to your account on ${saved.savedOn}`
-                      : "PDF or DOCX, up to 5 MB"
-                    : upload?.status === "uploading"
-                      ? `${formatSize(file.file.size)} · uploading ${upload.progress}%`
-                      : upload?.status === "failed"
-                        ? `${formatSize(file.file.size)} · upload failed, we’ll try again when you search`
-                        : `Uploaded just now · ${fileExt}, ${formatSize(file.file.size)}`}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-[1.0625rem] leading-snug font-semibold text-navy">Your CV</span>
+                  {cvTitle && (
+                    <span className="flex min-w-0 font-medium text-ink" title={cvTitle}>
+                      <span className="truncate">{cvTitle.slice(0, -TAIL)}</span>
+                      <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">
+                        {cvTitle.slice(-TAIL)}
+                      </span>
+                    </span>
+                  )}
+                  <span className={cvTitle ? "text-sm text-steel-deep" : "text-ink"} aria-live="polite">
+                    {!file
+                      ? saved
+                        ? `Saved to your account on ${saved.savedOn}`
+                        : "Optional. PDF or DOCX, up to 5 MB."
+                      : upload?.status === "uploading"
+                        ? `${formatSize(file.file.size)} · uploading ${upload.progress}%`
+                        : upload?.status === "failed"
+                          ? `${formatSize(file.file.size)} · upload failed, we’ll try again when you search`
+                          : `Uploaded just now · ${fileExt}, ${formatSize(file.file.size)}`}
+                  </span>
                 </span>
               </span>
               {!file && (
-                <span className={`shrink-0 text-[15px] text-ink ${saved ? "font-medium max-sm:hidden" : "hidden sm:inline"}`}>
-                  {saved ? "Use another file" : "Browse"}
+                <span className="inline-flex min-h-11 shrink-0 items-center self-start rounded-[11px] bg-white px-[18px] text-[15px] font-semibold text-navy sm:self-center">
+                  {saved ? "Use another file" : "Choose a file"}
                 </span>
               )}
               <input
@@ -849,11 +901,6 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
                 aria-describedby={!file && !saved ? ids.cvHint : undefined}
               />
             </label>
-            {!file && saved && (
-              <label htmlFor={ids.cv} className="mt-2 inline-block cursor-pointer text-[15px] font-medium text-ink sm:hidden">
-                Use another file
-              </label>
-            )}
             {file && (
               <button
                 type="button"
@@ -870,7 +917,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
             </p>
           )}
           {file && (
-            <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[10px] bg-glacier p-4 sm:py-3.5">
+            <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl bg-field p-4 sm:py-3.5">
               <input
                 type="checkbox"
                 checked={saveCv}
@@ -895,51 +942,9 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
           )}
         </div>
 
-        <div>
-          <p id={ids.titles} className={labelClass}>
-            Jobs you want
-          </p>
-          <JobTitlePicker chosen={roles} full={roleLimit} labelId={ids.titles} hintId={`${ids.titles}-hint`} onToggle={toggleRole} />
-          <p id={`${ids.titles}-hint`} className="mt-2.5 text-sm text-steel-deep">
-            {roleLimit
-              ? `That’s the most: ${MAX_ROLES} job titles. Remove one to choose another.`
-              : roles.length > 0
-                ? `${roles.length} of ${MAX_ROLES} chosen.${file || saved ? " Up to 3 more titles that fit your CV are searched too." : ""}`
-                : "Choose up to 8: software, data, AI training, design, support, marketing, writing and more."}
-          </p>
-        </div>
-
-        <fieldset>
-          <legend className={labelClass}>Where</legend>
-          <div className="flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              aria-pressed={places.length === 0}
-              onClick={() => setPlaces([])}
-              className={`${chipBase} ${places.length === 0 ? chipOn : chipOff} ${focusRing}`}
-            >
-              {places.length === 0 && <Check />}
-              Anywhere in the world
-            </button>
-            {places.map((place) => (
-              <RemovableChip
-                key={place.id}
-                label={place.label}
-                onRemove={() => setPlaces((list) => list.filter((p) => p.id !== place.id))}
-              />
-            ))}
-            <PlaceField disabled={placeLimit} onPick={addPlace} />
-          </div>
-          <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
-            {placeLimit
-              ? `That's the most: ${MAX_LOCATIONS} places. Remove one to add another.`
-              : "Type a place and pick it from the list. Add a country to narrow it, like “Delaware US”."}
-          </p>
-        </fieldset>
-
-        <div className="flex items-center justify-between gap-4 pt-1 sm:pt-4">
+        <div className="flex items-center justify-between gap-4 py-1">
           <div>
-            <p id={ids.remote} className="text-[15px] font-semibold text-ink">
+            <p id={ids.remote} className="text-[1.0625rem] font-semibold text-navy">
               Remote only
             </p>
             <p id={ids.remoteHint} className="text-sm text-steel-deep">
@@ -983,7 +988,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
           <button
             type="submit"
             disabled={busy || limitReached}
-            className={`inline-flex h-14 w-full items-center justify-center rounded-full px-8 text-[17px] font-semibold text-navy transition-[background-color,transform] duration-200 ${limitReached ? "cursor-not-allowed bg-glacier-2" : "bg-lemon hover:bg-lemon-dark active:scale-[0.985] disabled:cursor-wait disabled:bg-lemon-dark"} ${focusRing}`}
+            className={`inline-flex min-h-[3.75rem] w-full items-center justify-center rounded-2xl px-8 text-lg font-semibold text-navy transition-[transform,background-color] duration-300 ease-out-soft motion-reduce:transition-none ${limitReached ? "cursor-not-allowed bg-glacier-2" : "bg-lemon enabled:hover:-translate-y-[3px] enabled:hover:bg-lemon-light enabled:active:translate-y-0 enabled:active:scale-[0.985] motion-reduce:enabled:hover:translate-y-0 disabled:cursor-wait disabled:bg-lemon-dark"} ${focusRing}`}
           >
             {limitReached ? "Search again after midnight" : stage === "uploading"
               ? `Uploading CV… ${upload?.progress ?? 0}%`

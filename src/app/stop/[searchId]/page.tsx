@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
+import { LensMark } from "@/components/LensMark";
 import { DailyEmails } from "./DailyEmails";
 
 export const metadata: Metadata = {
@@ -22,8 +23,9 @@ export default function StopPage({ params }: PageProps<"/stop/[searchId]">) {
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
           <Link
             href="/"
-            className="rounded text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lemon"
+            className="flex items-center gap-2 rounded text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lemon"
           >
+            <LensMark className="size-8" />
             Job Search
           </Link>
         </nav>
@@ -43,7 +45,7 @@ export default function StopPage({ params }: PageProps<"/stop/[searchId]">) {
         </div>
       </main>
 
-      <Footer />
+      <Footer column="mx-auto w-full max-w-6xl px-5 sm:px-8" />
     </>
   );
 }

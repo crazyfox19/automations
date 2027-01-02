@@ -4,8 +4,10 @@ import { Footer } from "@/components/Footer";
 import { Faq } from "@/components/landing/Faq";
 import { Hero } from "@/components/landing/Hero";
 import { HowItWorks } from "@/components/landing/HowItWorks";
+import { SampleLetter } from "@/components/landing/SampleLetter";
+import { SampleScore } from "@/components/landing/SampleScore";
 import { SearchSection } from "@/components/landing/SearchSection";
-import { Showcase } from "@/components/landing/Showcase";
+import { wrap } from "@/components/landing/shared";
 
 /** Where "Delete my account" ends. */
 async function Notice({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
@@ -18,14 +20,15 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={null}>
         <Notice searchParams={searchParams} />
       </Suspense>
-      <main>
+      <main className="overflow-x-clip bg-frost text-[1.0625rem] leading-[1.55] text-ink">
         <Hero />
         <SearchSection searchParams={searchParams} />
         <HowItWorks />
-        <Showcase />
+        <SampleScore />
+        <SampleLetter />
         <Faq />
       </main>
-      <Footer />
+      <Footer column={wrap} />
     </>
   );
 }

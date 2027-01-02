@@ -6,7 +6,7 @@ import { focusOnDark } from "@/components/landing/shared";
 import { initials } from "@/lib/initials";
 
 /** The signed-in person's button in the header, and its menu. Escape or a click elsewhere closes it. */
-export function AccountMenu({ name, email }: { name: string; email: string }) {
+export function AccountMenu({ name, email, onPale = false }: { name: string; email: string; onPale?: boolean }) {
   const [open, setOpen] = useState(false);
   const [signOut, setSignOut] = useState<"idle" | "busy" | "failed">("idle");
   const box = useRef<HTMLDivElement>(null);
@@ -70,7 +70,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         aria-controls={menuId}
         aria-label={`Account: ${shownName}`}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-10 items-center gap-2.5 rounded-full border border-steel-deep bg-navy-2 pr-3.5 pl-[3px] text-[15px] text-white transition-colors hover:border-steel ${focusOnDark}`}
+        className={`flex h-10 items-center gap-2.5 rounded-full border border-steel-deep bg-navy-2 pr-3.5 pl-[3px] text-[15px] text-white transition-colors hover:border-steel ${focusOnDark} ${onPale ? "wide:focus-visible:outline-navy" : ""}`}
       >
         <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-lemon text-[13px] font-bold text-navy">
           {initials(shownName)}

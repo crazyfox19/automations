@@ -5,6 +5,7 @@
     navy on lemon 12.9 · navy on lemon-dark 11.0 · white on navy 16.5 · lemon on navy 12.9
     ink on white 14.5 · ink on glacier 11.9 · ink on glacier-2 10.4 · steel on navy 5.2
     steel-deep on white 6.0 · steel-deep on glacier 4.95 · glacier on navy 13.6
+    steel-deep on field 5.3 · white on navy-3 12.5
   steel on white (3.2) and on glacier (2.6) fail for text: use steel for borders,
   and steel-deep for muted text on light backgrounds.
   Lemon is never used as text on white or glacier (1.3 and 1.05).
@@ -19,6 +20,11 @@
   --color-mist: #f3f8fc;
   --color-lemon: #f5e663;
   --color-lemon-dark: #e6d54a;
+  /* The landing page: its background, its form fields, rows on navy, and lemon under the pointer. */
+  --color-frost: #f6fafd;
+  --color-field: #eaf3fa;
+  --color-navy-3: #16345c;
+  --color-lemon-light: #fff27a;
   --color-ink: #13294b;
   --color-steel: #7a93ad;
   --color-steel-deep: #4a6584;
@@ -31,6 +37,9 @@
   --shadow-lift: 0 2px 4px rgb(11 31 58 / 0.06), 0 24px 48px -20px rgb(11 31 58 / 0.35);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* From 1201px the landing page sits side by side; up to 1200px it is the phone layout. */
+  --breakpoint-wide: 75.0625rem;
 }
 
 /* Settings: marks the section link last pressed, or Account before any is. */
@@ -59,12 +68,6 @@
   }
 }
 
-/* Paper grain and fibres, drawn once as SVG noise and tiled over every surface. */
-:root {
-  --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .5  0 0 0 0 .58  0 0 0 .32 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
-  --paper-fibre: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .5' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .4  0 0 0 0 .46  0 0 0 0 .55  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
-}
-
 html {
   scroll-behavior: smooth;
 }
@@ -91,209 +94,376 @@ p {
 }
 
 /*
-  Surfaces: a flat brand colour, a slow drifting wash of its neighbouring tones, and paper on top.
-  The section needs `relative isolate overflow-clip` (the `surface` utilities set them).
+  The landing page's top part: a slanted navy side, pale job cards, and a magnifying glass that crosses
+  them on load, stops, and shows a score. The sizes, movement and timings are the approved design's.
+  --lx and --ly are the glass's centre, --r its radius, --n the number counting up.
 */
-@utility surface {
+@property --lx {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --ly {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --n {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 88;
+}
+
+.lens-hero {
   position: relative;
   isolation: isolate;
-  overflow: clip;
+  height: 820px;
+  overflow: hidden;
+  background: linear-gradient(#e4eff8, #f6fafd);
+}
+.lens-front {
+  position: relative;
+  z-index: 2;
+}
+.lens-panel {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(50% + 45px);
+  background: var(--color-navy);
+  clip-path: polygon(0 0, calc(100% - 101px) 0, 100% 100%, 0 100%);
+}
+.lens-copy {
+  padding-top: clamp(62px, 5.6vw, 84px);
+  max-width: min(610px, 42vw);
+}
+.lens-stage {
+  --r: min(236px, 16.4vw);
+  --lx: 73vw;
+  --ly: 430px;
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+}
 
-  &::before,
-  &::after {
+/* The same cards twice: pale ones, and bright ones seen only through the glass. */
+.lens-field,
+.lens-lit {
+  position: absolute;
+  inset: 0;
+}
+.lens-field::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 170px;
+  background: linear-gradient(#e4eff8 52%, rgb(228 239 248 / 0));
+}
+.lens-lit {
+  background: #cfe1ef;
+  clip-path: circle(var(--r) at var(--lx) var(--ly));
+}
+.lens-cards {
+  position: absolute;
+  left: -4%;
+  top: -104px;
+  width: 112%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 22px;
+  transform: rotate(-7deg);
+}
+.lens-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 138px;
+  border-radius: 20px;
+  background: #fff;
+  padding: 20px 22px;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--color-steel-deep);
+}
+.lens-card b {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-navy);
+}
+.lens-field .lens-card {
+  background: rgb(255 255 255 / 0.5);
+}
+.lens-field .lens-card,
+.lens-field .lens-card b {
+  color: #b9ccdd;
+}
+.lens-card.is-match {
+  background: var(--color-lemon);
+  color: var(--color-navy);
+  transform: scale(1.07);
+}
+.lens-card em {
+  position: absolute;
+  right: 20px;
+  bottom: 14px;
+  font: 600 42px/1 var(--font-sans);
+  letter-spacing: -0.05em;
+  color: var(--color-navy);
+}
+
+/* The glass: handle, rim, score arc, and the white window that opens at the end. */
+.lens-glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  transform: translate(calc(var(--lx) - var(--r)), calc(var(--ly) - var(--r)));
+}
+.lens-glass svg {
+  position: absolute;
+  inset: calc(var(--r) * -0.0805);
+  width: calc(var(--r) * 2.161);
+  max-width: none;
+  height: calc(var(--r) * 2.161);
+  overflow: visible;
+}
+.lens-window {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 40px;
+  text-align: center;
+}
+.lens-count::after {
+  counter-reset: n var(--n);
+  content: counter(n);
+}
+
+@variant max-wide {
+  .lens-hero {
+    height: auto;
+    background: var(--color-navy);
+  }
+  .lens-panel,
+  .lens-field::after {
+    display: none;
+  }
+  .lens-copy {
+    max-width: 610px;
+    padding-bottom: 36px;
+  }
+  .lens-stage {
+    --r: min(150px, 39vw);
+    --lx: 50vw;
+    --ly: 262px;
+    position: relative;
+    inset: auto;
+    height: 520px;
+    background: linear-gradient(#e4eff8, #f6fafd);
+  }
+  /* The slant between the navy part and the cards. */
+  .lens-stage::after {
     content: "";
     position: absolute;
-    pointer-events: none;
+    left: 0;
+    top: -1px;
+    width: 100%;
+    height: clamp(34px, 9vw, 90px);
+    background: var(--color-navy);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
   }
-  /* The wash. */
-  &::before {
-    inset: -12%;
-    z-index: -2;
-    background: var(--wash, none);
-    animation: wash-drift 42s ease-in-out infinite alternate;
+  .lens-cards {
+    left: -118%;
+    top: -190px;
+    width: 270%;
   }
-  /* The paper. */
-  &::after {
-    inset: 0;
-    z-index: -1;
-    background-image: var(--paper-fibre), var(--paper-grain);
-    mix-blend-mode: var(--paper-blend, multiply);
-    opacity: var(--paper-opacity, 0.6);
+  .lens-window {
+    padding: 20px;
   }
 }
 
-@utility surface-light {
-  background-color: var(--color-glacier);
-  --wash:
-    radial-gradient(42% 52% at 18% 12%, rgb(255 255 255 / 0.8), transparent 70%),
-    radial-gradient(48% 58% at 86% 82%, rgb(179 204 225 / 0.85), transparent 72%),
-    radial-gradient(30% 40% at 70% 20%, rgb(201 221 236 / 0.7), transparent 70%);
+/* The sign-in page: the same picture as tall as the window, finished and still. */
+.lens-hero.is-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: auto;
+  min-height: max(45rem, 100svh);
 }
-
-@utility surface-navy {
-  background-color: var(--color-navy);
-  --wash:
-    radial-gradient(46% 56% at 84% 18%, rgb(74 101 132 / 0.55), transparent 72%),
-    radial-gradient(40% 50% at 12% 88%, rgb(19 44 79 / 0.9), transparent 70%);
-  --paper-blend: soft-light;
-  --paper-opacity: 0.55;
+.is-page .lens-copy {
+  padding-block: 28px 40px;
 }
-
-@utility surface-plain {
-  --wash: none;
+.is-still .lens-cards {
+  transform-origin: 50% 469px;
 }
-
-@keyframes wash-drift {
-  from {
-    transform: translate3d(-2%, -1.5%, 0) scale(1);
+@variant wide {
+  .lens-stage.is-still {
+    --ly: max(22.5rem, 50svh);
   }
+}
+@variant max-wide {
+  .lens-stage.is-still {
+    flex: none;
+  }
+}
+
+@keyframes lens-sweep {
+  0% {
+    --lx: 124vw;
+    --ly: 180px;
+  }
+  26% {
+    --lx: 73vw;
+    --ly: 330px;
+  }
+  50% {
+    --lx: 93vw;
+    --ly: 560px;
+  }
+  68% {
+    --lx: 76vw;
+    --ly: 650px;
+  }
+  86%,
   to {
-    transform: translate3d(2%, 1.5%, 0) scale(1.04);
+    --lx: 73vw;
+    --ly: 430px;
   }
 }
-
-/*
-  Entrances. Content is visible by default. The inline script in the layout adds `js` to <html>,
-  and only then are [data-reveal] parts held back until <Reveal> marks them in view.
-  A failsafe shows them after 3s if the script never runs.
-*/
-.js [data-reveal] {
-  opacity: 0;
-  transform: translate3d(0, 24px, 0);
-  animation: reveal-failsafe 0s linear 3s forwards;
-}
-.js [data-reveal].is-in {
-  opacity: 1;
-  transform: none;
-  animation: none;
-  transition:
-    opacity 700ms var(--ease-out-soft),
-    transform 700ms var(--ease-out-soft);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-@keyframes reveal-failsafe {
+@keyframes lens-sweep-phone {
+  0% {
+    --lx: 150vw;
+    --ly: 200px;
+  }
+  30% {
+    --lx: 74vw;
+    --ly: 240px;
+  }
+  60% {
+    --lx: 28vw;
+    --ly: 330px;
+  }
+  86%,
   to {
-    opacity: 1;
-    transform: none;
+    --lx: 50vw;
+    --ly: 262px;
   }
 }
-
-/* Hero lines rise in on load, no script needed. */
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 28px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.rise-in {
-  animation: rise-in 900ms var(--ease-out-soft) both;
-  animation-delay: var(--rise-delay, 0ms);
-}
-
-/* The drawing settles slowly into place. */
-@keyframes drawing-settle {
+@keyframes lens-up {
   from {
     opacity: 0;
-    transform: scale(1.06);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-.drawing-settle {
-  animation: drawing-settle 2.4s var(--ease-out-soft) both;
-}
-
-/* Showcase: a panel's text and badges change colour with its background, not before it. */
-.showcase-content * {
-  transition:
-    color 700ms var(--ease-out-soft),
-    background-color 700ms var(--ease-out-soft);
-}
-
-/* Showcase: the new name and description arrive once the panels are mostly in place. */
-@keyframes swap-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translateY(40px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.swap-in {
-  animation: swap-in 450ms var(--ease-out-soft) 180ms both;
+@keyframes lens-show {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lens-arc {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 12;
+  }
+}
+@keyframes lens-count {
+  from {
+    --n: 0;
+  }
+  to {
+    --n: 88;
+  }
+}
+@keyframes lens-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes lens-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 -2% 0 0);
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .surface::before,
-  .rise-in,
-  .drawing-settle,
-  .swap-in {
+/* With reduced motion none of this runs, and the page shows the finished picture. */
+@media (prefers-reduced-motion: no-preference) {
+  .lens-stage {
+    animation: lens-sweep 4s 0.2s cubic-bezier(0.5, 0, 0.3, 1) both;
+  }
+  .lens-rise {
+    animation: lens-up 0.9s var(--rise-delay, 0s) var(--ease-out-soft) both;
+  }
+  .lens-window {
+    animation: lens-show 0.6s 3.5s var(--ease-out-soft) both;
+  }
+  .lens-arc {
+    animation: lens-arc 1.2s 3.7s cubic-bezier(0.3, 0, 0.1, 1) both;
+  }
+  .lens-count {
+    animation: lens-count 1.2s 3.7s cubic-bezier(0.3, 0, 0.1, 1) both;
+  }
+  @variant max-wide {
+    .lens-stage {
+      animation-name: lens-sweep-phone;
+    }
+  }
+  .lens-stage.is-still,
+  .is-still :is(.lens-window, .lens-arc, .lens-count) {
     animation: none;
   }
-  .showcase-content * {
-    transition: none;
-  }
-  .js [data-reveal] {
-    transform: none;
-  }
-  .js [data-reveal].is-in {
-    transition: opacity 300ms linear;
-  }
-}
 
-/*
-  Showcase track: the lit panel sits at --centre; dimmed neighbours sit beside it, scaled down.
-  On wide screens the gap to the right leaves room for the panel's name and description.
-*/
-.showcase-track {
-  container-type: inline-size;
-  --lit: min(20.875rem, calc(100cqw - 3.5rem));
-  --dim-scale: 0.92;
-  --dim-drop: 2.5rem;
-  --gap: 0.75rem;
-  --gap-r: 0.75rem;
-  --centre: 50cqw;
-}
-@media (min-width: 40rem) {
-  .showcase-track {
-    --lit: min(32.5rem, calc(100cqw - 6rem));
-    --dim-scale: 0.74;
-    --dim-drop: 5rem;
-    --gap: 1.25rem;
-    --gap-r: 1.25rem;
-  }
-}
-@media (min-width: 64rem) {
-  .showcase-track {
-    --gap-r: 23.125rem;
-    --centre: calc(50cqw - 9.5rem);
-  }
-}
-@media (min-width: 80rem) {
-  .showcase-track {
-    --centre: calc(50cqw - 0.625rem);
-  }
-}
-.showcase-text {
-  position: absolute;
-  top: 0;
-  left: calc(var(--centre) + var(--lit) / 2 + 2.5rem);
-  width: 18.75rem;
-}
-/* Lines the tabs up under the lit panel, outside the track (so 100vw stands in for 100cqw). */
-@utility showcase-index {
-  margin-left: max(1.25rem, calc(50vw - 9.5rem - 16.25rem));
-  @media (min-width: 80rem) {
-    margin-left: calc(50vw - 0.625rem - 16.25rem);
+  /* Further down, parts move as they are scrolled into view, where the browser can do that. */
+  @supports (animation-timeline: view()) {
+    .scroll-up {
+      animation: lens-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+    .scroll-line {
+      animation: lens-line linear both;
+      animation-timeline: view();
+      animation-range: entry 30% cover 55%;
+    }
+    .scroll-type {
+      animation: lens-type linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 42%;
+    }
+    .scroll-arc {
+      animation: lens-arc linear both;
+      animation-timeline: view();
+      animation-range: entry 30% cover 50%;
+    }
   }
 }
 

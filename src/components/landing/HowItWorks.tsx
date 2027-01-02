@@ -1,94 +1,77 @@
-import { CheckIcon } from "@/components/CheckIcon";
-import { Reveal } from "@/components/Reveal";
+import { BOARDS, SAMPLES, heading, wrap } from "./shared";
 
-const STEPS = [
-  { clause: "First, eight job boards are searched.", status: "New", field: "surface surface-plain bg-glacier-2" },
-  { clause: "Then it\u2019s matched to your level.", status: "Checked", field: "surface surface-plain bg-glacier-3" },
-  { clause: "Then it\u2019s scored against your CV.", status: "Scored", field: "surface surface-plain bg-glacier-4" },
-  { clause: "Last, you ask and the application is written.", status: "Drafted", field: "surface surface-navy text-white" },
-] as const;
+/** Boards whose line is drawn in lemon, on top of the others. */
+const LIT = [0, 4, 7];
+const ROW = 52;
+const HEIGHT = ROW * BOARDS.length;
 
-const CHECKS = ["Fits your level: senior", "Matches where you want to work", "Company site: lumenfinance.com", "Not a duplicate"];
-
-/** The same sample job at each stage of the workflow. Its data-ui root marks it as an interface fragment. */
-function JobCard({ step }: { step: number }) {
+function Line({ board }: { board: number }) {
+  const y = ROW * (board + 0.5);
+  const lit = LIT.includes(board);
   return (
-    <div data-ui className="flex w-full max-w-[17.5rem] flex-col gap-3 rounded-xl bg-white p-4 text-ink xl:w-[16.25rem] xl:p-[18px]">
-      <div className="flex items-center justify-between">
-        <span className="text-[13px] text-steel-deep">via JSearch</span>
-        <span
-          className={`rounded-full px-2 py-[3px] text-[13px] font-semibold text-navy ${step === 3 ? "bg-lemon" : "bg-glacier"}`}
-        >
-          {STEPS[step].status}
-        </span>
-      </div>
-      <div>
-        <p className="text-[15px] font-semibold">Senior Software Engineer</p>
-        <p className="text-[13px] text-steel-deep">Lumen Finance · posted 3 days ago</p>
-      </div>
-      {step >= 1 && (
-        <ul className="flex flex-col gap-1.5 pt-2.5 text-[13px]">
-          {CHECKS.map((c) => (
-            <li key={c} className="flex items-center gap-2">
-              <CheckIcon />
-              {c}
-            </li>
-          ))}
-        </ul>
-      )}
-      {step >= 2 && (
-        <div className="flex gap-2.5 rounded-[10px] bg-mist p-3">
-          <span className="flex h-[1.875rem] w-10 shrink-0 items-center justify-center rounded-lg bg-lemon text-[15px] font-bold text-navy tabular-nums">
-            88
-          </span>
-          <p className="text-[13px] leading-[1.4]">Five years of TypeScript and Node.js API work match the role.</p>
-        </div>
-      )}
-      {step >= 3 && (
-        <div className="flex flex-col gap-2.5 pt-1">
-          <p className="text-[13px] text-steel-deep">To: jobs@lumenfinance.com · opens in your Gmail</p>
-          <div className="flex gap-2">
-            <span className="flex-1 rounded-full bg-lemon px-3.5 py-2 text-center text-[13px] font-semibold text-navy">
-              Apply by email
-            </span>
-            <span className="rounded-full bg-glacier px-3.5 py-2 text-[13px] font-semibold text-navy">View job</span>
-          </div>
-        </div>
-      )}
-    </div>
+    <path
+      className="scroll-line"
+      pathLength="1"
+      d={`M0 ${y}C190 ${y} 150 ${HEIGHT / 2} 340 ${HEIGHT / 2}`}
+      fill="none"
+      stroke={lit ? "#F5E663" : "#B3CCE1"}
+      strokeWidth={lit ? 9 : 5}
+      strokeDasharray="1"
+      strokeLinecap="round"
+    />
   );
 }
 
+/** Eight boards on the left, drawn together into one short list on the right. */
 export function HowItWorks() {
+  const boards = BOARDS.map((_, i) => i);
   return (
-    <section id="how" aria-labelledby="how-heading" className="scroll-mt-4">
-      <Reveal className="grid md:grid-cols-2 xl:h-[47.5rem] xl:grid-cols-4">
-        {STEPS.map((step, i) => (
-          <div
-            key={step.status}
-            className={`${step.field} flex flex-col gap-6 px-5 pt-10 pb-12 xl:relative xl:gap-0 xl:px-7 xl:pt-10 xl:pb-0`}
-          >
-            {i === 0 && (
-              <h2
-                id="how-heading"
-                data-reveal
-                className="text-2xl font-bold tracking-[-0.02em] text-ink xl:absolute xl:top-10 xl:left-7 xl:text-[2rem]"
+    <section id="how" aria-labelledby="how-heading" className={`${wrap} pt-[8.75rem] pb-[9.375rem]`}>
+      <h2 id="how-heading" className={`${heading} max-w-[11em] pb-16 text-navy`}>
+        Eight boards go in. One short list comes out.
+      </h2>
+      <div className="grid grid-cols-1 items-center gap-[18px] wide:grid-cols-[13.125rem_minmax(0,1fr)_minmax(0,1.2fr)]">
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[1.1875rem] font-medium text-navy wide:block">
+          {BOARDS.map((board) => (
+            <li key={board} className="wide:flex wide:h-[52px] wide:items-center wide:justify-end">
+              {board}
+            </li>
+          ))}
+        </ul>
+        <svg
+          aria-hidden
+          viewBox={`0 0 340 ${HEIGHT}`}
+          preserveAspectRatio="none"
+          className="hidden w-full wide:block"
+          style={{ height: HEIGHT }}
+        >
+          {[...boards.filter((i) => !LIT.includes(i)), ...LIT].map((i) => (
+            <Line key={i} board={i} />
+          ))}
+        </svg>
+        <div className="rounded-[2.125rem] bg-navy p-[18px]">
+          <p id="how-sample" className="px-5 pt-0.5 pb-3 text-base font-medium text-glacier">
+            Sample results
+          </p>
+          <ul aria-labelledby="how-sample" className="grid gap-2.5">
+            {SAMPLES.map((job, i) => (
+              <li
+                key={job.title}
+                className={`flex items-center gap-[18px] rounded-[1.25rem] px-5 py-[17px] ${i === 0 ? "bg-lemon text-navy" : "bg-navy-3 text-white"}`}
               >
-                How a match is made
-              </h2>
-            )}
-            <p
-              data-reveal
-              className={`text-2xl leading-[1.2] font-medium tracking-[-0.015em] xl:absolute xl:bottom-12 xl:left-7 xl:w-[18.75rem] xl:text-[1.625rem] ${i === 3 ? "text-white" : "text-ink"}`}
-            >
-              {step.clause}
-            </p>
-            <div data-reveal className="xl:absolute xl:top-[10.5rem] xl:left-[3.125rem]">
-              <JobCard step={i} />
-            </div>
-          </div>
-        ))}
-      </Reveal>
+                <span className="w-[52px] shrink-0 text-[2.125rem] leading-none font-semibold tracking-[-0.05em]">
+                  {job.score}
+                  <span className="sr-only"> out of 100</span>
+                </span>
+                <span className="min-w-0 leading-[1.3]">
+                  <b className="block font-semibold">{job.title}</b>
+                  {job.company}, {job.place}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </section>
   );
 }
