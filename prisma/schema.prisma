@@ -18,7 +18,7 @@ enum ApplicationStatus {
   @@map("application_status")
 }
 
-// Someone who signed in with Google. This and the three tables after it are Better Auth's (src/lib/auth.ts).
+// Someone with an account, from Google or an email and password. This and the three tables after it are Better Auth's (src/lib/auth.ts).
 model User {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name          String
@@ -62,7 +62,7 @@ model Session {
 model Account {
   id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId                String    @map("user_id") @db.Uuid
-  // The person's id at the provider (Google).
+  // The person's id at the provider: Google's, or their own users.id for a password (provider_id "credential").
   accountId             String    @map("account_id")
   providerId            String    @map("provider_id")
   accessToken           String?   @map("access_token")
@@ -71,6 +71,7 @@ model Account {
   accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
   refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
   scope                 String?
+  // A scrypt hash, for provider_id "credential" only.
   password              String?
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -82,7 +83,7 @@ model Account {
   @@map("accounts")
 }
 
-// Short-lived values for a sign-in in progress.
+// Short-lived values: a Google sign-in in progress, or a link to set a new password.
 model Verification {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   identifier String

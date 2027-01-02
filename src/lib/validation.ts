@@ -129,3 +129,22 @@ export type LetterKind = (typeof LETTER_KINDS)[number];
 export const letterSchema = z.object({ jobId: z.uuid(), kind: z.enum(LETTER_KINDS), again: z.boolean().default(false) });
 
 export const cvReadSchema = z.object({ cvKey: z.string().regex(CV_KEY) });
+
+/** The only rule for a password. */
+export const MIN_PASSWORD = 10;
+/** A limit on the work of scrambling it, far above what anyone types. */
+export const MAX_PASSWORD = 128;
+
+/** What is wrong with a new password, or null. */
+export function passwordProblem(password: string) {
+  if (password.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+  if (password.length > MAX_PASSWORD) return `Use ${MAX_PASSWORD} characters or fewer.`;
+  return null;
+}
+
+/** "Create an account". Nothing else may be sent, so a request can't set other fields of the account. */
+export const signUpSchema = z.strictObject({
+  name: z.string().trim().min(1, "Enter your name.").max(120, "Use a shorter name."),
+  email: z.string().trim().toLowerCase().pipe(z.email("Check the email address.")),
+  password: z.string().refine((p) => passwordProblem(p) === null, `Use ${MIN_PASSWORD} to ${MAX_PASSWORD} characters.`),
+});

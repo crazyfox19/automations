@@ -25,7 +25,9 @@ npm run dev                 # http://localhost:3000
 | `BETTER_AUTH_SECRET` | Signs the sessions: a random value of 32 characters or more (`openssl rand -base64 32`). |
 | `BETTER_AUTH_URL` | The site's own address, `http://localhost:3000` or `https://jobs.annastack.com`. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | A Google OAuth web client with the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`. |
-| `OWNER_EMAILS` | Comma-separated emails with no daily limits. |
+| `JOBSEARCH_GMAIL_ADDRESS` / `JOBSEARCH_GMAIL_APP_PASSWORD` | The app's own Gmail and its app password. Sends the emails that confirm an address or set a new password (`src/lib/mail.ts`). |
+| `EMAIL_LOG` | Local only: a file to write those emails to instead of sending them. `npm run dev` never sends; it writes `emails.log`. |
+| `OWNER_EMAILS` | Comma-separated emails with no daily limits. Only counts for a verified email. |
 | `OPENROUTER_API_KEY` | Writes the application emails and cover letters, and checks CVs. |
 
 ## How a search flows
@@ -39,7 +41,8 @@ npm run dev                 # http://localhost:3000
 
 ## Accounts and limits
 
-- Sign-in is Google only, through Better Auth (`src/lib/auth.ts`). Searches made before sign-in existed attach to the account with the same verified email. Uploading, CV reading, searching, the dashboard and letters need a session; places, results pages and `/stop/<searchId>` are public. What was written from a CV is only ever returned to the search's owner.
+- Sign-in is with Google, or an email and a password of 10 characters or more, through Better Auth (`src/lib/auth.ts`). An email must be confirmed before the first sign-in (the link works for 24 hours); a link to set a new password works for 1 hour and signs the account out everywhere. Links go through `/api/email-link` to `/link-expired`, `/new-password` or the search form. Google and a password with the same email are one account; an unconfirmed sign-up loses its password when its owner comes in with Google, and is replaced by a newer sign-up.
+- Searches made before sign-in existed attach to the account with the same verified email. Uploading, CV reading, searching, the dashboard and letters need a session; places, results pages and `/stop/<searchId>` are public. What was written from a CV is only ever returned to the search's owner.
 - Each person has 5 searches, 5 letters and 3 CV checks a day, midnight to midnight in Lagos (`src/lib/limits.ts`). Ones that failed don't count. At most 10 CVs a day are read per person: each upload has a `cv_uploads` row, counted when it is first handed over. `OWNER_EMAILS` has no limits.
 - `/dashboard` lists the person's searches, the daily email switch, the saved CV and what's left today. The newest search's row has **Stop emails**: the same setting as the switch, sent with the search's id, so it changes nothing when a newer search was made since. The tip of the day comes from `src/lib/tips.ts`; **Hide tips** sets the `hide-tips` cookie, so the server leaves the card out. **Delete CV** removes every CV file of the person from R2, and its `cv_profiles` row, marks its `cv_uploads` rows as removed (they stay until the account is deleted, so the day's count does too), empties `cv_key` on their searches and turns the daily email off. It can be turned back on.
 - **Check my CV** (`POST /api/cv-check`) compares the saved CV, or else the newest search's, with the ads of that search's 10 best-scored jobs that have one (`src/lib/cv-checks.ts`, `src/lib/cv-checker.ts`). The model must quote each ad it counts; only quotes found in that ad count (`src/lib/quoted.ts`), and a point with none is dropped. The last result stays until the CV or the account is deleted.

@@ -338,11 +338,16 @@ function WritePanel({
         <h3 className="text-[17px] font-semibold sm:text-lg">Sign in to write your application</h3>
         {signedIn && (
           <p className="mt-2 text-[15px] leading-relaxed text-steel-deep">
-            This search belongs to another account. Use the Google account it was made with.
+            This search belongs to another account. Sign in with the one it was made with.
           </p>
         )}
         <div className="mt-4">
           <GoogleButton onLight returnTo={`/results/${searchId}`} className="h-[3.25rem] w-full px-6 text-base sm:w-auto" />
+          {!signedIn && (
+            <Link href={`/sign-in?use=email&to=${searchId}`} className="mt-2 flex min-h-11 w-fit items-center rounded text-[15px] font-semibold text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy">
+              Use email instead
+            </Link>
+          )}
         </div>
       </>,
     );

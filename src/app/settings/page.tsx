@@ -14,6 +14,7 @@ import { deviceName } from "@/lib/device";
 import { getAccount } from "@/lib/session";
 import { MIN_SCORE } from "@/lib/validation";
 import { Announcer } from "@/components/Announcer";
+import { ChangePassword } from "./ChangePassword";
 import { DailyMatches } from "./DailyMatches";
 import { DeleteAccount } from "./DeleteAccount";
 import { Devices, SignOutHere } from "./SignOuts";
@@ -40,7 +41,7 @@ function when(date: Date): [day: string, time: string] {
 const count = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
 async function load(userId: string) {
-  const [sessions, newest, cv, anyCv, searches, matches, letters, { result: check }] = await Promise.all([
+  const [sessions, newest, cv, anyCv, searches, matches, letters, { result: check }, ways] = await Promise.all([
     db().session.findMany({
       where: { userId, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
@@ -57,8 +58,9 @@ async function load(userId: string) {
     db().job.count({ where: { search: { userId }, score: { gte: MIN_SCORE } } }),
     db().letter.count({ where: { userId, body: { not: null } } }),
     lastCheck(userId),
+    db().account.findMany({ where: { userId }, select: { providerId: true } }),
   ]);
-  return { sessions, newest, cv, anyCv, searches, matches, letters, check };
+  return { sessions, newest, cv, anyCv, searches, matches, letters, check, google: ways.some((w) => w.providerId === "google"), password: ways.some((w) => w.providerId === "credential") };
 }
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
@@ -73,7 +75,7 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 async function Sections() {
   const account = await getAccount();
   if (!account) redirect("/sign-in");
-  const { sessions, newest, cv, anyCv, searches, matches, letters, check } = await load(account.id);
+  const { sessions, newest, cv, anyCv, searches, matches, letters, check, google, password } = await load(account.id);
 
   const devices = sessions
     .map((session) => ({
@@ -104,12 +106,23 @@ async function Sections() {
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <p className="text-lg leading-snug font-semibold sm:text-xl">{name}</p>
               <p className="text-[15px] text-steel-deep">{account.email}</p>
-              <p className="mt-1 inline-block rounded-full bg-glacier px-2.5 py-0.5 text-[13px] leading-5 font-medium text-navy">Signed in with Google</p>
+              <p className="mt-1 inline-block rounded-full bg-glacier px-2.5 py-0.5 text-[13px] leading-5 font-medium text-navy">
+                {google && password ? "Signs in with Google or a password" : password ? "Signed in with email and password" : "Signed in with Google"}
+              </p>
             </div>
           </div>
           <SignOutHere />
         </div>
-        <div className="mt-5 flex flex-col gap-1.5 border-t border-glacier pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-10 sm:pt-5">
+        {password && (
+          <div className="mt-5 flex flex-col gap-4 border-t border-glacier pt-4 sm:flex-row sm:items-start sm:justify-between sm:gap-10 sm:pt-5">
+            <div className="sm:max-w-[16rem]">
+              <h3 className="font-semibold">Password</h3>
+              <p className="mt-1 text-[15px] leading-relaxed">Changing it signs you out on your other devices.</p>
+            </div>
+            <ChangePassword />
+          </div>
+        )}
+        {google && <div className="mt-5 flex flex-col gap-1.5 border-t border-glacier pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-10 sm:pt-5">
           <p className="text-[15px] leading-relaxed">
             Your name and photo come from your Google account. Change them there, and they update here the next time you
             sign in.
@@ -117,7 +130,7 @@ async function Sections() {
           <a href="https://myaccount.google.com" target="_blank" rel="noopener noreferrer" className={`${link} shrink-0`}>
             Open your Google account<span className="sr-only"> (opens in new tab)</span>
           </a>
-        </div>
+        </div>}
       </section>
 
       <section id="devices" aria-labelledby="devices-heading" className={card}>
@@ -175,7 +188,8 @@ async function Sections() {
           </Row>
           <Row name="Letters">{letters > 0 ? `${letters.toLocaleString("en")} written` : "None yet"}</Row>
           <Row name="CV check">{check ? `Last one ${check.day === "Today" ? "today" : check.day} at ${check.time}` : "None yet"}</Row>
-          <Row name="From Google">Your name, email and photo</Row>
+          {google && <Row name="From Google">Your name, email and photo</Row>}
+          {password && <Row name="From you">{google ? "A" : "Your name and email, and a"} scrambled copy of your password, never the password itself</Row>}
         </dl>
         <p className="mt-3 text-[15px] leading-relaxed">
           Kept in our own database. CV files sit in a private Cloudflare store. Your CV text, or the

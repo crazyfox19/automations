@@ -758,11 +758,17 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
         <div className="rounded-2xl bg-navy p-[18px] text-white sm:p-6">
           <h3 className="text-[1.375rem] font-semibold tracking-tight sm:text-2xl">Sign in to search</h3>
           <p className="mt-3 max-w-[36rem] text-[15px] leading-relaxed text-glacier">
-            Searching needs a Google sign-in, so your matches reach you and no one else. It’s free: 5 searches a day.
+            Searching needs an account, so your matches reach you and no one else. It’s free: 5 searches a day.
           </p>
           <div className="mt-4">
             <GoogleButton className="h-[3.375rem] w-full rounded-2xl! px-6 text-base sm:w-auto" />
           </div>
+          <Link
+            href="/sign-in?use=email"
+            className="mt-2 inline-flex min-h-11 items-center rounded font-semibold underline underline-offset-4 hover:text-lemon focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lemon"
+          >
+            Use email instead
+          </Link>
         </div>
       )}
       <form
@@ -797,15 +803,15 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
                 type="email"
                 readOnly
                 value={account?.email ?? ""}
-                placeholder="Your Google email"
+                placeholder="Your email"
                 aria-describedby={ids.emailHint}
                 className={`min-w-0 flex-1 truncate rounded bg-transparent text-base font-medium text-ink placeholder:text-steel-deep ${focusRing}`}
               />
               {/* Only where a whole address fits beside it. The line below says the same. */}
-              <span className="hidden shrink-0 text-sm text-steel-deep sm:inline wide:hidden">From Google</span>
+              <span className="hidden shrink-0 text-sm text-steel-deep sm:inline wide:hidden">From your account</span>
             </div>
             <p id={ids.emailHint} className="mt-2 text-sm text-steel-deep">
-              Your matches go here. It’s the email on your Google account.
+              Your matches go here. It’s the email on your account.
             </p>
           </div>
         </div>

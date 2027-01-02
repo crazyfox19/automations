@@ -20,8 +20,9 @@ export function lagosDay(now = new Date()) {
   return { start: new Date(start), end: new Date(start + DAY_MS) };
 }
 
-/** OWNER_EMAILS: comma-separated, no daily limits. */
-export function isOwner(email: string) {
+/** OWNER_EMAILS: comma-separated, no daily limits. Only for an email that has been verified. */
+export function isOwner({ email, emailVerified }: Pick<Account, "email" | "emailVerified">) {
+  if (!emailVerified) return false;
   return (process.env.OWNER_EMAILS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
@@ -43,7 +44,7 @@ const searchesToday = (tx: Tx, userId: string, now: Date) =>
 
 /** Searches left today, or null for the owner. */
 export async function searchQuota(account: Account): Promise<Quota | null> {
-  if (isOwner(account.email)) return null;
+  if (isOwner(account)) return null;
   const now = new Date();
   return quota(await searchesToday(db(), account.id, now), DAILY_SEARCH_LIMIT, now);
 }
@@ -52,14 +53,14 @@ const cvsToday = (tx: Tx, userId: string) => tx.cvUpload.count({ where: { userId
 
 /** Whether the person can add another CV today. Asked before an upload; `countCv` is what counts it. */
 export async function mayAddCv(account: Account) {
-  return isOwner(account.email) || (await cvsToday(db(), account.id)) < DAILY_CV_LIMIT;
+  return isOwner(account) || (await cvsToday(db(), account.id)) < DAILY_CV_LIMIT;
 }
 
 /** Uses one of the day's CVs the first time a file is handed over to be read. False when none are left. Needs lockUser. */
 async function countCv(tx: Tx, account: Account, cvKey: string) {
   const upload = await tx.cvUpload.upsert({ where: { cvKey }, create: { userId: account.id, cvKey }, update: {} });
   if (upload.readAt) return true;
-  if (!isOwner(account.email) && (await cvsToday(tx, account.id)) >= DAILY_CV_LIMIT) return false;
+  if (!isOwner(account) && (await cvsToday(tx, account.id)) >= DAILY_CV_LIMIT) return false;
   await tx.cvUpload.update({ where: { cvKey }, data: { readAt: new Date() } });
   return true;
 }
@@ -84,7 +85,7 @@ export async function createSearchWithinLimit(
     // Checked again under the lock: the CV may have been deleted or replaced in another tab since the route looked.
     const file = data.cvKey ? await headObject(data.cvKey) : null;
     if (data.cvKey && !file) return { search: null, replacedCv: null, quota: null, cvLimit: false };
-    if (!isOwner(account.email)) {
+    if (!isOwner(account)) {
       const now = new Date();
       const used = await searchesToday(tx, account.id, now);
       if (used >= DAILY_SEARCH_LIMIT) {
@@ -115,7 +116,7 @@ const lettersToday = (tx: Tx, userId: string, now: Date) =>
 
 /** Letters left today, or null for the owner. */
 export async function letterQuota(account: Account): Promise<Quota | null> {
-  if (isOwner(account.email)) return null;
+  if (isOwner(account)) return null;
   const now = new Date();
   return quota(await lettersToday(db(), account.id, now), DAILY_LETTER_LIMIT, now);
 }
@@ -132,7 +133,7 @@ export async function reserveLetter(account: Account, jobId: string, kind: Lette
       select: { id: true },
     });
     if (writing) return { kind: "busy" };
-    if (!isOwner(account.email)) {
+    if (!isOwner(account)) {
       const used = await lettersToday(tx, account.id, now);
       if (used >= DAILY_LETTER_LIMIT) return { kind: "limit", quota: quota(used, DAILY_LETTER_LIMIT, now) };
     }
@@ -153,7 +154,7 @@ const checksToday = (tx: Tx, userId: string, now: Date) =>
 
 /** CV checks left today, or null for the owner. */
 export async function checkQuota(account: Account): Promise<Quota | null> {
-  if (isOwner(account.email)) return null;
+  if (isOwner(account)) return null;
   const now = new Date();
   return quota(await checksToday(db(), account.id, now), DAILY_CHECK_LIMIT, now);
 }
@@ -168,7 +169,7 @@ export async function reserveCheck(account: Account, cvKey: string): Promise<Res
       select: { id: true },
     });
     if (checking) return { kind: "busy" };
-    if (!isOwner(account.email)) {
+    if (!isOwner(account)) {
       const used = await checksToday(tx, account.id, now);
       if (used >= DAILY_CHECK_LIMIT) return { kind: "limit", quota: quota(used, DAILY_CHECK_LIMIT, now) };
     }

@@ -44,7 +44,8 @@ export default function PrivacyPage() {
             <Part title="What we keep">
               <List
                 items={[
-                  ["From Google:", "your name, email address and photo. We never see your Google password."],
+                  ["If you sign in with Google:", "your name, email address and photo. We never see your Google password."],
+                  ["If you sign up with your email:", "your name, email address and a scrambled copy of your password. We never keep the password itself, and can’t read it."],
                   ["Your CVs:", "the file, its text, and what we read from it: your level, years of work, country and job titles that fit."],
                   ["Your searches and results:", "the job titles and places you chose, the jobs we found and how each one scored."],
                   ["Your letters:", "the application emails and cover letters you asked for."],
@@ -71,7 +72,7 @@ export default function PrivacyPage() {
                     "An AI model, through OpenRouter.",
                     "It gets your CV’s text and your chosen titles and places, to read your CV and score jobs. When a CV is a picture, such as a photo, a screenshot or a PDF with no text in it, it gets the file itself, to read its text. For a letter, it gets the CV text, the job ad and your name. For a CV check, it gets the CV text, your chosen titles and up to 10 job ads. If your CV shows your email, phone number or address, they are part of that text.",
                   ],
-                  ["Google.", "You sign in with it, and your match emails are sent through Gmail."],
+                  ["Google.", "You can sign in with it. Your match emails, and the ones to confirm your email or set a new password, are sent through Gmail."],
                   [
                     "Anyone you give a results link to.",
                     "They see what you searched for, the jobs, and each score with its reason. A reason, or a title picked from your CV, can show something about your experience. They don’t see your name, email, CV or letters.",

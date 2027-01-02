@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { z } from "zod";
 import { GoogleButton } from "@/components/GoogleButton";
-import { LensMark } from "@/components/LensMark";
-import { Lens } from "@/components/landing/Lens";
-import { focusOnDark, wrap } from "@/components/landing/shared";
+import { AuthPage } from "@/components/auth/AuthPage";
+import { EmailSignIn, type Mode } from "@/components/auth/EmailSignIn";
 import { getAccount } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -13,73 +12,56 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-const FACTS = [
-  { what: "5 searches a day", more: "and your 7:00 email every morning." },
-  { what: "No password to make", more: "Google shares only your name, email and photo." },
-];
+type Params = { searchParams: PageProps<"/sign-in">["searchParams"] };
 
-/** Sends a signed-in person to the search form, and says so when Google's sign-in didn't finish. */
-async function Arrival({ searchParams }: { searchParams: PageProps<"/sign-in">["searchParams"] }) {
-  const { error } = await searchParams;
+const DONE: Record<string, string> = {
+  confirmed: "Your email is confirmed. Sign in to start.",
+  password: "Your new password is saved. Sign in with it.",
+};
+
+/** Sends a signed-in person to the search form, and says what just happened, or that Google's sign-in didn't finish. */
+async function Arrival({ searchParams }: Params) {
+  const { error, done } = await searchParams;
   if (await getAccount()) redirect("/#search");
-  if (!error) return null;
+  const note = error ? "Google sign-in didn’t finish. Try again." : typeof done === "string" ? DONE[done] : undefined;
+  if (!note) return null;
   return (
-    <p role="alert" className="mt-5 max-w-[29.375rem] font-medium text-lemon">
-      Google sign-in didn’t finish. Try again.
+    <p role={error ? "alert" : "status"} className="mt-5 max-w-[29.375rem] font-medium text-lemon">
+      {note}
     </p>
+  );
+}
+
+const MODES: Record<string, Mode> = { email: "sign-in", create: "create", reset: "forgot" };
+
+/** `use` opens one of the email forms; `to` is a results page to come back to. */
+async function Forms({ searchParams }: Params) {
+  const { use, to } = await searchParams;
+  const mode = typeof use === "string" ? MODES[use] : undefined;
+  const results = z.uuid().safeParse(to);
+  const returnTo = results.success ? `/results/${results.data}` : undefined;
+  return (
+    <>
+      <div className="mt-6">
+        <GoogleButton returnTo={returnTo} className="h-14 w-full max-w-[29.375rem] px-7 text-[17px]" />
+      </div>
+      <EmailSignIn key={mode} start={mode} focus={mode !== undefined} returnTo={returnTo} />
+    </>
   );
 }
 
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
-    <main className="lens-hero is-page text-white">
-      <div className={`lens-front flex flex-1 flex-col ${wrap}`}>
-        <header>
-          <nav aria-label="Main" className="flex h-[92px] items-center justify-between gap-3">
-            <Link
-              href="/"
-              className={`flex items-center gap-2 rounded text-xl font-semibold tracking-[-0.045em] whitespace-nowrap sm:gap-[11px] sm:text-[1.4375rem] ${focusOnDark}`}
-            >
-              <LensMark className="size-9 sm:size-[42px]" />
-              Job Search
-            </Link>
-            {/* On the navy side up to `wide`, on the pale side from there. */}
-            <Link
-              href="/"
-              className={`rounded py-2.5 font-medium underline-offset-4 hover:underline wide:text-navy wide:focus-visible:outline-navy ${focusOnDark}`}
-            >
-              <span className="sm:hidden">Home</span>
-              <span className="hidden sm:inline">Back to the home page</span>
-            </Link>
-          </nav>
-        </header>
-
-        <div className="lens-copy flex flex-1 flex-col justify-center">
-          <h1 className="text-[clamp(3.375rem,7vw,6.375rem)] leading-[0.9] font-semibold tracking-[-0.06em] text-balance">
-            Sign in to search.
-          </h1>
-          <p className="mt-6 max-w-[29.375rem] text-lg leading-[1.55] text-glacier">
-            Use your Google account. Your matches go to its email every morning at 7:00.
-          </p>
-          <Suspense fallback={null}>
-            <Arrival searchParams={searchParams} />
-          </Suspense>
-          <div className="mt-7">
-            <GoogleButton className="h-14 w-full px-7 text-[17px] sm:w-auto" />
-          </div>
-          <ul className="mt-7 flex max-w-[29.375rem] flex-col gap-2.5">
-            {FACTS.map((fact) => (
-              <li key={fact.what} className="rounded-xl bg-navy-2 px-[18px] py-3.5 text-[15px] text-glacier">
-                <strong className="block font-semibold text-white">{fact.what}</strong>
-                {fact.more}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-6 text-sm text-glacier-3">You can stop the daily email from any of them.</p>
-        </div>
-      </div>
-      <div aria-hidden className="lens-panel" />
-      <Lens still />
-    </main>
+    <AuthPage title="Sign in to search." intro="5 searches a day, free. Your matches go to your email every morning at 7:00.">
+      <Suspense fallback={null}>
+        <Arrival searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={<div className="h-[26rem]" />}>
+        <Forms searchParams={searchParams} />
+      </Suspense>
+      <p className="mt-4 max-w-[29.375rem] text-sm leading-relaxed text-glacier-3">
+        Google shares only your name, email and photo. You can stop the daily email whenever you like.
+      </p>
+    </AuthPage>
   );
 }
