@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
 import { checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
 import { card, focusRing, outlineButton, textButton } from "./styles";
@@ -20,6 +20,8 @@ export function YourCv({
   canDelete,
   newestHasNoPlace,
   facts,
+  hasCheck,
+  children,
 }: {
   cv: { name: string; size: number; savedOn: string; savedAt: string } | null;
   /** There is a CV saved, on one of their searches, or only uploaded. */
@@ -27,6 +29,10 @@ export function YourCv({
   /** The search the 7:00 email runs was made for anywhere in the world. */
   newestHasNoPlace: boolean;
   facts: CvFacts;
+  /** There is a CV check result, which goes with the CV. */
+  hasCheck: boolean;
+  /** The CV check. */
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -154,12 +160,14 @@ export function YourCv({
           {error}
         </p>
       )}
+      {children}
       <p className="mt-4 text-sm leading-relaxed text-steel-deep sm:mt-5">
-        {cv && "Every search and letter uses this CV. "}It’s kept in a private store. Delete it any time.
+        {cv && "Every search, letter and check uses this CV. "}It’s kept in a private store. Delete it any time.
       </p>
       {asking && (
         <ConfirmDelete
           saved={cv !== null}
+          check={hasCheck}
           noPlace={newestHasNoPlace}
           onClose={() => setAsking(false)}
           onDeleted={() => router.refresh()}
@@ -169,9 +177,9 @@ export function YourCv({
   );
 }
 
-type ConfirmProps = { saved: boolean; noPlace: boolean; onClose: () => void; onDeleted: () => void };
+type ConfirmProps = { saved: boolean; check: boolean; noPlace: boolean; onClose: () => void; onDeleted: () => void };
 
-function ConfirmDelete({ saved, noPlace, onClose, onDeleted }: ConfirmProps) {
+function ConfirmDelete({ saved, check, noPlace, onClose, onDeleted }: ConfirmProps) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const remove = async () => {
     setState("busy");
@@ -191,8 +199,8 @@ function ConfirmDelete({ saved, noPlace, onClose, onDeleted }: ConfirmProps) {
           {saved ? "Delete your saved CV?" : "Delete your CVs?"}
         </h2>
         <p className="mt-2 text-[15px] leading-relaxed">
-          {saved ? "The file and what we read from it are removed." : "The files and what we read from them are removed."} Past
-          results stay. Your 7:00 email stops until you turn it back on.
+          {saved ? "The file and what we read from it are removed" : "The files and what we read from them are removed"}
+          {check && ", and so is your CV check"}. Past results stay. Your 7:00 email stops until you turn it back on.
         </p>
         {noPlace && (
           <p className="mt-3 text-[15px] leading-relaxed">

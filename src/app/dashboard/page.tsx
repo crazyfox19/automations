@@ -6,13 +6,15 @@ import { Announcer } from "@/components/Announcer";
 import { Footer } from "@/components/Footer";
 import { PageHeader } from "@/components/PageHeader";
 import { hasAnyCv, savedCv } from "@/lib/account-cv";
+import { checkInput, lastCheck, type CheckResult } from "@/lib/cv-checks";
 import { dailyEnd } from "@/lib/daily-end";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { lagosDay, letterQuota, searchQuota } from "@/lib/limits";
+import { checkQuota, lagosDay, letterQuota, searchQuota } from "@/lib/limits";
 import { getAccount, type Account } from "@/lib/session";
 import { HIDE_TIPS, tipOfDay } from "@/lib/tips";
 import { MIN_SCORE } from "@/lib/validation";
+import { CvCheck } from "./CvCheck";
 import { DailyEmail } from "./DailyEmail";
 import { DailyState } from "./DailyState";
 import { LeftToday } from "./LeftToday";
@@ -109,19 +111,25 @@ async function cvFacts(userId: string): Promise<CvFacts> {
   return { status: "ready", read: read.filter(Boolean).join(" · "), titles: profile.roles };
 }
 
+/** The result without its CV's key, which stays on the server. */
+const shownResult = ({ cvKey, ...result }: CheckResult, now: string | null) => ({ ...result, current: cvKey === now });
+
 async function Dashboard() {
   const account = await getAccount();
   if (!account) redirect("/sign-in");
 
   // By value: right after "Show tips" deletes the cookie, it is still listed, but empty.
   const hideTips = (await cookies()).get(HIDE_TIPS)?.value === "1";
-  const [{ rows, total, newest }, cv, anyCv, facts, searches, letters] = await Promise.all([
+  const [{ rows, total, newest }, cv, anyCv, facts, searches, letters, checks, check, input] = await Promise.all([
     loadSearches(account),
     savedCv(account.id),
     hasAnyCv(account.id),
     cvFacts(account.id),
     searchQuota(account),
     letterQuota(account),
+    checkQuota(account),
+    lastCheck(account.id),
+    checkInput(account.id),
   ]);
 
   const now = new Date();
@@ -151,11 +159,22 @@ async function Dashboard() {
                 canDelete={anyCv}
                 newestHasNoPlace={newest !== null && newest.locations.length === 0}
                 facts={facts}
-              />
+                hasCheck={check.result !== null}
+              >
+                {(input.cvKey || check.result) && (
+                  <CvCheck
+                    result={check.result && shownResult(check.result, input.cvKey)}
+                    checking={check.checking}
+                    ready={input.cvKey !== null}
+                    fromSearch={!input.saved}
+                    quota={checks}
+                  />
+                )}
+              </YourCv>
             </div>
-            {searches && letters && (
+            {searches && letters && checks && (
               <div className="order-1 lg:order-3">
-                <LeftToday searches={searches} letters={letters} />
+                <LeftToday searches={searches} letters={letters} checks={checks} />
               </div>
             )}
           </div>

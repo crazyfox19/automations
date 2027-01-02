@@ -48,6 +48,7 @@ export default function PrivacyPage() {
                   ["Your CVs:", "the file, its text, and what we read from it: your level, years of work, country and job titles that fit."],
                   ["Your searches and results:", "the job titles and places you chose, the jobs we found and how each one scored."],
                   ["Your letters:", "the application emails and cover letters you asked for."],
+                  ["Your CV check:", "the result of your last one, until you delete your CV or your account."],
                   ["Your sign-ins:", "when each device signed in, its browser and its internet address."],
                   ["On your device:", "a cookie that keeps you signed in and, if you hide the tips on your dashboard, one that remembers it."],
                 ]}
@@ -59,7 +60,7 @@ export default function PrivacyPage() {
             </Part>
             <Part title="Why we keep it">
               <p>
-                To match jobs to you, to write letters when you ask, and to send your 7:00 email. There are no ads and no
+                To match jobs to you, to write letters and check your CV when you ask, and to send your 7:00 email. There are no ads and no
                 tracking.
               </p>
             </Part>
@@ -68,7 +69,7 @@ export default function PrivacyPage() {
                 items={[
                   [
                     "An AI model, through OpenRouter.",
-                    "It gets your CV’s text and your chosen titles and places, to read your CV and score jobs. For a letter, it gets the CV text, the job ad and your name. If your CV shows your email, phone number or address, they are part of that text.",
+                    "It gets your CV’s text and your chosen titles and places, to read your CV and score jobs. For a letter, it gets the CV text, the job ad and your name. For a CV check, it gets the CV text, your chosen titles and up to 10 job ads. If your CV shows your email, phone number or address, they are part of that text.",
                   ],
                   ["Google.", "You sign in with it, and your match emails are sent through Gmail."],
                   [
@@ -89,7 +90,8 @@ export default function PrivacyPage() {
                       <Link href="/dashboard" className={textLink}>
                         dashboard
                       </Link>
-                      . We keep a note of when each one was added, to count your 10 a day, until you delete your account.
+                      . Your CV check goes with them. We keep a note of when each CV was added and checked, to count your 10
+                      CVs and 3 checks a day, until you delete your account.
                     </>,
                   ],
                   [

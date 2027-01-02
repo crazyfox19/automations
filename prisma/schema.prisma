@@ -38,6 +38,7 @@ model User {
   searches  Search[]
   letters   Letter[]
   cvUploads CvUpload[]
+  cvChecks  CvCheck[]
 
   @@map("users")
 }
@@ -218,6 +219,27 @@ model CvUpload {
 
   @@index([userId, readAt(sort: Desc)])
   @@map("cv_uploads")
+}
+
+// "Check my CV". The latest result is kept until the person deletes their CV or account. Other rows only count the
+// day's checks: they have nothing but the person and the times, and those of earlier days go with the next check.
+model CvCheck {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  // The CV that was checked. Emptied with the points.
+  cvKey     String?   @map("cv_key")
+  // [{ change, why, ads }]: what to add or change, why, and how many of the ads ask for it
+  points    Json?
+  // How many job ads the CV was compared with
+  ads       Int?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Empty while it is being checked; a row that stays empty for over 2 minutes no longer counts.
+  doneAt    DateTime? @map("done_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("cv_checks")
 }
 
 // What was read from a CV: written by the n8n "Read CV" workflow right after the upload, while the person

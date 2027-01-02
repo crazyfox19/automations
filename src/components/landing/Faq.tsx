@@ -19,7 +19,7 @@ const QUESTIONS = [
   },
   {
     q: "Where is my CV kept, and who can see it?",
-    a: "In a private storage bucket that only the job search can read. It is used to match and score jobs and to write your applications when you ask, and is never sent to an employer.",
+    a: "In a private storage bucket that only the job search can read. It is used to match and score jobs and, when you ask, to write your applications or check your CV, and is never sent to an employer.",
   },
   {
     q: "How often does it search?",

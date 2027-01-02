@@ -4,7 +4,7 @@ import { setSavedCv } from "./account-cv";
 import { headObject } from "./r2";
 import { db, lockUser, type Tx } from "./db";
 import type { Account } from "./session";
-import { DAILY_CV_LIMIT, DAILY_LETTER_LIMIT, DAILY_SEARCH_LIMIT, type LetterKind } from "./validation";
+import { DAILY_CHECK_LIMIT, DAILY_CV_LIMIT, DAILY_LETTER_LIMIT, DAILY_SEARCH_LIMIT, type LetterKind } from "./validation";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -100,7 +100,7 @@ export async function createSearchWithinLimit(
   });
 }
 
-/** How long an unfinished letter holds its place. Longer than writing can take (letter-writer.ts). */
+/** How long an unfinished letter or CV check holds its place. Longer than the AI can take (ai.ts). */
 export const RESERVED_MS = 2 * 60 * 1000;
 
 /** Today's letters: the written ones, and those being written right now. */
@@ -138,5 +138,41 @@ export async function reserveLetter(account: Account, jobId: string, kind: Lette
     }
     const letter = await tx.letter.create({ data: { userId: account.id, jobId, kind }, select: { id: true } });
     return { kind: "ok", id: letter.id };
+  });
+}
+
+/** Today's CV checks: the finished ones, and one being made right now. */
+const checksToday = (tx: Tx, userId: string, now: Date) =>
+  tx.cvCheck.count({
+    where: {
+      userId,
+      createdAt: { gte: lagosDay(now).start },
+      OR: [{ doneAt: { not: null } }, { createdAt: { gte: new Date(now.getTime() - RESERVED_MS) } }],
+    },
+  });
+
+/** CV checks left today, or null for the owner. */
+export async function checkQuota(account: Account): Promise<Quota | null> {
+  if (isOwner(account.email)) return null;
+  const now = new Date();
+  return quota(await checksToday(db(), account.id, now), DAILY_CHECK_LIMIT, now);
+}
+
+/** Takes one of today's checks before it starts, so two taps can't start two. */
+export async function reserveCheck(account: Account, cvKey: string): Promise<Reserved> {
+  return db().$transaction(async (tx) => {
+    await lockUser(tx, account.id);
+    const now = new Date();
+    const checking = await tx.cvCheck.findFirst({
+      where: { userId: account.id, doneAt: null, createdAt: { gte: new Date(now.getTime() - RESERVED_MS) } },
+      select: { id: true },
+    });
+    if (checking) return { kind: "busy" };
+    if (!isOwner(account.email)) {
+      const used = await checksToday(tx, account.id, now);
+      if (used >= DAILY_CHECK_LIMIT) return { kind: "limit", quota: quota(used, DAILY_CHECK_LIMIT, now) };
+    }
+    const check = await tx.cvCheck.create({ data: { userId: account.id, cvKey }, select: { id: true } });
+    return { kind: "ok", id: check.id };
   });
 }

@@ -4,17 +4,18 @@ import { useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { focusRing } from "./styles";
 
-export type Kept = { searches: number; matches: number; letters: number; savedCv: boolean; anyCv: boolean };
+export type Kept = { searches: number; matches: number; letters: number; savedCv: boolean; anyCv: boolean; check: boolean };
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
-function removed({ searches, matches, letters, savedCv, anyCv }: Kept) {
+function removed({ searches, matches, letters, savedCv, anyCv, check }: Kept) {
   return [
     "Your account, and your sign-in on every device",
     searches > 0 && `${count(searches, "search", "searches")} and ${searches === 1 ? "its" : "their"} ${count(matches, "match", "matches")}`,
     letters > 0 && count(letters, "letter", "letters"),
     savedCv && "Your saved CV, the CVs on your searches, and what we read from them",
     !savedCv && anyCv && "The CVs on your searches, and what we read from them",
+    check && "Your CV check",
   ].filter((line) => typeof line === "string");
 }
 

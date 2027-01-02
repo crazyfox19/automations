@@ -28,6 +28,8 @@ export const DAILY_LETTER_LIMIT = 5;
 
 export const DAILY_CV_LIMIT = 10;
 
+export const DAILY_CHECK_LIMIT = 3;
+
 export const CV_LIMIT_REACHED = `You’ve added ${DAILY_CV_LIMIT} CVs today. Try again after midnight.`;
 
 /** Jobs scoring below this are kept for the record but not shown or emailed. */

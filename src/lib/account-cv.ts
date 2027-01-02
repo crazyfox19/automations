@@ -1,4 +1,5 @@
 import "server-only";
+import { clearChecks } from "./cv-checks";
 import { db, lockUser, type Tx } from "./db";
 import { deleteObject, UPLOAD_SECONDS } from "./r2";
 
@@ -107,7 +108,7 @@ export async function removeCvFiles(tx: Tx, userId: string) {
 }
 
 /**
- * "Delete CV": every CV file of this person and what was read from them. Their searches stay, without a CV, and
+ * "Delete CV": every CV file of this person, what was read from them and their CV check. Their searches stay, without a CV, and
  * the daily email stops until they turn it back on. Files go first: if storage fails, the database still lists
  * them and the person can try again.
  */
@@ -116,6 +117,7 @@ export async function deleteAllCvs(userId: string) {
     async (tx) => {
       await lockUser(tx, userId);
       await removeCvFiles(tx, userId);
+      await clearChecks(tx, userId);
       await tx.user.update({ where: { id: userId }, data: { cvKey: null, cvName: null, cvSize: null, cvSavedAt: null } });
       await tx.search.updateMany({ where: { userId }, data: { cvKey: null, extraRoles: [], dailyEmails: false } });
     },

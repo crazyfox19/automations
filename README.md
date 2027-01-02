@@ -26,7 +26,7 @@ npm run dev                 # http://localhost:3000
 | `BETTER_AUTH_URL` | The site's own address, `http://localhost:3000` or `https://jobs.annastack.com`. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | A Google OAuth web client with the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google`. |
 | `OWNER_EMAILS` | Comma-separated emails with no daily limits. |
-| `OPENROUTER_API_KEY` | Writes the application emails and cover letters. |
+| `OPENROUTER_API_KEY` | Writes the application emails and cover letters, and checks CVs. |
 
 ## How a search flows
 
@@ -35,13 +35,14 @@ npm run dev                 # http://localhost:3000
 3. Job titles are chosen from the list in `src/lib/job-titles.json` (101 titles in 17 groups); the server accepts no others.
 4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days; without a CV it is left out, a place is required, and jobs are matched on titles and places only.
 5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every second while the search runs and every 15 seconds after. It returns the jobs scoring 50 or more and their `total`, those for the titles the person chose first, then those for the titles n8n added from the CV (under "Other titles that fit your CV"), highest score first in each; "Show more" raises the limit by 40, up to 1,000. The match email uses the same order.
-6. **Apply** opens a job's popup (`GET /api/jobs/<jobId>`): why it fits, the first lines of the ad and how to apply. The search's owner can have an application email or a cover letter written from the search's CV (`POST /api/letters`, through OpenRouter, `src/lib/letter-writer.ts`). An email opens in Gmail or another email app (`src/lib/apply-email.ts`); a cover letter is copied, or saved as a PDF from the browser's print view. Links can't attach files, so the person attaches their CV and sends it from their own mailbox. Nothing is ever sent for them.
+6. **Apply** opens a job's popup (`GET /api/jobs/<jobId>`): why it fits, the first lines of the ad and how to apply. The search's owner can have an application email or a cover letter written from the search's CV (`POST /api/letters`, through OpenRouter, `src/lib/letter-writer.ts` and `src/lib/ai.ts`). An email opens in Gmail or another email app (`src/lib/apply-email.ts`); a cover letter is copied, or saved as a PDF from the browser's print view. Links can't attach files, so the person attaches their CV and sends it from their own mailbox. Nothing is ever sent for them.
 
 ## Accounts and limits
 
 - Sign-in is Google only, through Better Auth (`src/lib/auth.ts`). Searches made before sign-in existed attach to the account with the same verified email. Uploading, CV reading, searching, the dashboard and letters need a session; places, results pages and `/stop/<searchId>` are public. What was written from a CV is only ever returned to the search's owner.
-- Each person has 5 searches and 5 letters a day, midnight to midnight in Lagos (`src/lib/limits.ts`). Ones that failed don't count. At most 10 CVs a day are read per person: each upload has a `cv_uploads` row, counted when it is first handed over. `OWNER_EMAILS` has no limits.
+- Each person has 5 searches, 5 letters and 3 CV checks a day, midnight to midnight in Lagos (`src/lib/limits.ts`). Ones that failed don't count. At most 10 CVs a day are read per person: each upload has a `cv_uploads` row, counted when it is first handed over. `OWNER_EMAILS` has no limits.
 - `/dashboard` lists the person's searches, the daily email switch, the saved CV and what's left today. The newest search's row has **Stop emails**: the same setting as the switch, sent with the search's id, so it changes nothing when a newer search was made since. The tip of the day comes from `src/lib/tips.ts`; **Hide tips** sets the `hide-tips` cookie, so the server leaves the card out. **Delete CV** removes every CV file of the person from R2, and its `cv_profiles` row, marks its `cv_uploads` rows as removed (they stay until the account is deleted, so the day's count does too), empties `cv_key` on their searches and turns the daily email off. It can be turned back on.
+- **Check my CV** (`POST /api/cv-check`) compares the saved CV, or else the newest search's, with the ads of that search's 10 best-scored jobs that have one (`src/lib/cv-checks.ts`, `src/lib/cv-checker.ts`). The model must quote each ad it counts; only quotes found in that ad count (`src/lib/quoted.ts`), and a point with none is dropped. The last result stays until the CV or the account is deleted.
 - `/settings` shows the account, signed-in devices (Better Auth sessions), the same daily switch and what is kept. **Delete my account** (`DELETE /api/account`, `src/lib/account-delete.ts`) removes the R2 files first, then every row in one transaction; if storage fails, nothing in the database changes.
 - `/privacy` says what is kept, where and why. Keep it true when something changes. Its contact address is in `src/lib/contact.ts`.
 
@@ -70,6 +71,7 @@ Tables and columns are snake_case and are shared with n8n, so keep them in step 
 - `letters`: id, user_id → users, job_id → jobs, kind (email or letter), subject, body (empty while it is being written), created_at
 - `cv_profiles`: cv_key, status (reading, ready or failed), cv_text, level, years, country, roles[], written by n8n
 - `cv_uploads`: id, user_id → users, cv_key, created_at, read_at (when it used one of the day's CVs), removed_at
+- `cv_checks`: id, user_id → users, cv_key, points (JSON: change, why, ads), ads (how many were compared), created_at, done_at. Only the last result keeps its cv_key, points and ads; the day's other rows are there to be counted.
 - `job_pool`: jobs collected from the job boards every 3 hours by n8n, searched by title words
 - `applications`: id, job_id → jobs, status (drafted; approved and sent are left from an older flow), to_email, subject, body, sent_at, created_at, updated_at. Nothing writes to it now; older rows stay until their search is deleted.
 

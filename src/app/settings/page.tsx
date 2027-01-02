@@ -6,6 +6,7 @@ import { initials } from "@/lib/initials";
 import { Footer } from "@/components/Footer";
 import { PageHeader } from "@/components/PageHeader";
 import { hasAnyCv, savedCv } from "@/lib/account-cv";
+import { lastCheck } from "@/lib/cv-checks";
 import { dailyEnd } from "@/lib/daily-end";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { db } from "@/lib/db";
@@ -39,7 +40,7 @@ function when(date: Date): [day: string, time: string] {
 const count = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
 async function load(userId: string) {
-  const [sessions, newest, cv, anyCv, searches, matches, letters] = await Promise.all([
+  const [sessions, newest, cv, anyCv, searches, matches, letters, { result: check }] = await Promise.all([
     db().session.findMany({
       where: { userId, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
@@ -55,8 +56,9 @@ async function load(userId: string) {
     db().search.count({ where: { userId } }),
     db().job.count({ where: { search: { userId }, score: { gte: MIN_SCORE } } }),
     db().letter.count({ where: { userId, body: { not: null } } }),
+    lastCheck(userId),
   ]);
-  return { sessions, newest, cv, anyCv, searches, matches, letters };
+  return { sessions, newest, cv, anyCv, searches, matches, letters, check };
 }
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
@@ -71,7 +73,7 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 async function Sections() {
   const account = await getAccount();
   if (!account) redirect("/sign-in");
-  const { sessions, newest, cv, anyCv, searches, matches, letters } = await load(account.id);
+  const { sessions, newest, cv, anyCv, searches, matches, letters, check } = await load(account.id);
 
   const devices = sessions
     .map((session) => ({
@@ -172,11 +174,12 @@ async function Sections() {
             {searches > 0 ? `${count(searches, "search", "searches")} with ${count(matches, "match", "matches")}` : "None yet"}
           </Row>
           <Row name="Letters">{letters > 0 ? `${letters.toLocaleString("en")} written` : "None yet"}</Row>
+          <Row name="CV check">{check ? `Last one ${check.day === "Today" ? "today" : check.day} at ${check.time}` : "None yet"}</Row>
           <Row name="From Google">Your name, email and photo</Row>
         </dl>
         <p className="mt-3 text-[15px] leading-relaxed">
           Kept in our own database. CV files sit in a private Cloudflare store. Your CV text goes to an AI model only to
-          score jobs and write the letters you ask for. Nothing is sold or shared.
+          read it, score jobs, and write letters or check your CV when you ask. Nothing is sold or shared.
         </p>
         <p className="mt-2 sm:mt-4">
           <Link href="/privacy" className={link}>
@@ -187,10 +190,10 @@ async function Sections() {
           <div>
             <h3 className="font-semibold text-danger">Delete your account</h3>
             <p className="mt-1 text-[15px] leading-relaxed">
-              Removes your account, searches, matches, letters and CVs for good. Your daily email stops.
+              Removes your account, searches, matches, letters, CVs and CV check for good. Your daily email stops.
             </p>
           </div>
-          <DeleteAccount kept={{ searches, matches, letters, savedCv: cv !== null, anyCv }} />
+          <DeleteAccount kept={{ searches, matches, letters, savedCv: cv !== null, anyCv, check: check !== null }} />
         </div>
       </section>
     </Announcer>
