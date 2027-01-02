@@ -89,16 +89,20 @@ function JobTitlePicker({
   chosen,
   full,
   labelId,
+  hintId,
   onToggle,
 }: {
   chosen: string[];
   full: boolean;
   labelId: string;
+  hintId: string;
   onToggle: (label: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [active, setActive] = useState(0);
+  // What the last pick did, for screen readers. `turn` makes the same words be read again.
+  const [said, setSaid] = useState({ text: "", turn: 0 });
   const ids = { input: useId(), list: useId() };
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -139,11 +143,21 @@ function JobTitlePicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, showActive]);
 
-  function toggle(i: number) {
+  function change(label: string) {
+    const text = chosen.includes(label) ? `${label} removed` : `${label} added, ${chosen.length + 1} of ${MAX_ROLES}`;
+    setSaid((last) => ({ text, turn: last.turn + 1 }));
+    onToggle(label);
+  }
+
+  /** Adds or removes a title, then closes the list, so it doesn't cover the chosen ones. */
+  function pick(i: number) {
     const label = options[i];
     if (!label) return;
     if (!chosen.includes(label) && full) return;
-    onToggle(label);
+    change(label);
+    setFilter("");
+    setActive(0);
+    setOpen(false);
   }
 
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
@@ -156,7 +170,7 @@ function JobTitlePicker({
     } else if (e.key === "Enter") {
       // Enter chooses a title; it never sends the form from this box.
       e.preventDefault();
-      if (open) toggle(active);
+      if (open) pick(active);
       else setOpen(true);
     } else if (e.key === "Escape") {
       if (open) {
@@ -180,6 +194,7 @@ function JobTitlePicker({
           id={ids.input}
           role="combobox"
           aria-labelledby={labelId}
+          aria-describedby={hintId}
           aria-expanded={open}
           aria-controls={ids.list}
           aria-autocomplete="list"
@@ -193,6 +208,7 @@ function JobTitlePicker({
             setFilter(e.target.value);
             setActive(0);
             setOpen(true);
+            setSaid((last) => ({ ...last, text: "" }));
           }}
           onClick={() => setOpen(true)}
           onKeyDown={onKey}
@@ -236,10 +252,10 @@ function JobTitlePicker({
                           role="option"
                           aria-selected={on}
                           aria-disabled={blocked || undefined}
-                          // Keeps focus in the text box, so the list stays open for the next choice.
+                          // Keeps focus in the text box, ready to type the next title.
                           onMouseDown={(e) => e.preventDefault()}
                           onMouseEnter={() => setActive(i)}
-                          onClick={() => toggle(i)}
+                          onClick={() => pick(i)}
                           // The margin keeps a highlighted title clear of the sticky group name when scrolled to.
                           className={`flex scroll-mt-10 items-center gap-3 px-4 py-2.5 text-[15px] text-ink ${i === active ? "bg-glacier" : ""} ${blocked ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
                         >
@@ -265,12 +281,16 @@ function JobTitlePicker({
         )}
       </div>
       <span className="sr-only" aria-live="polite">
-        {open && filter ? (options.length > 0 ? `${options.length} job titles found` : "No job title found") : ""}
+        {open && filter ? (
+          options.length > 0 ? `${options.length} job titles found` : "No job title found"
+        ) : (
+          <span key={said.turn}>{said.text}</span>
+        )}
       </span>
       {chosen.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2.5">
           {chosen.map((label) => (
-            <RemovableChip key={label} label={label} onRemove={() => onToggle(label)} />
+            <RemovableChip key={label} label={label} onRemove={() => change(label)} />
           ))}
         </div>
       )}
@@ -879,8 +899,8 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
           <p id={ids.titles} className={labelClass}>
             Jobs you want
           </p>
-          <JobTitlePicker chosen={roles} full={roleLimit} labelId={ids.titles} onToggle={toggleRole} />
-          <p className="mt-2.5 text-sm text-steel-deep" aria-live="polite">
+          <JobTitlePicker chosen={roles} full={roleLimit} labelId={ids.titles} hintId={`${ids.titles}-hint`} onToggle={toggleRole} />
+          <p id={`${ids.titles}-hint`} className="mt-2.5 text-sm text-steel-deep">
             {roleLimit
               ? `That’s the most: ${MAX_ROLES} job titles. Remove one to choose another.`
               : roles.length > 0
