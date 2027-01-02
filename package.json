@@ -10,7 +10,9 @@
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "scoring:build": "node scripts/build-scoring.mjs",
+    "scoring:test": "node --env-file=.env n8n/scoring/test/run.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1194.0",

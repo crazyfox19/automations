@@ -7,7 +7,7 @@ const QUESTIONS = [
   },
   {
     q: "How is a job scored?",
-    a: "An AI model reads your CV and each listing, then scores the fit out of 100 on skills, seniority and field. 85 or more is a strong fit, 70 to 84 a reasonable one and 50 to 69 a partial one; lower scores are not shown. Jobs two or more levels from your CV, such as senior roles for a graduate, are left out before scoring. Every score comes with a one-line reason. Without a CV, jobs are scored on your job titles and places only.",
+    a: "An AI model finds the must-have skills in each ad and the same skills in your CV, each with a quote. We check that every quote is really there, then work out the score with fixed points for skills, level, title and place, so searching again with the same CV and choices gives a job the same score. 85 or more is a strong fit, 70 to 84 a reasonable one and 50 to 69 a partial one; lower scores are not shown. Jobs two or more levels from your CV, such as senior roles for a graduate, are left out before scoring. Every score comes with a one-line reason. Without a CV, jobs are scored on your job titles and places only.",
   },
   {
     q: "Do I need a CV?",

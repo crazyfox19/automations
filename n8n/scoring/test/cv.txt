@@ -1,0 +1,30 @@
+TEST CANDIDATE
+Frontend Developer
+Lagos, Nigeria | test.candidate@example.com | +234 800 000 0000
+
+
+SUMMARY
+Frontend developer with four years of paid work building web apps in React and TypeScript.
+
+
+EXPERIENCE
+Frontend Developer, Fieldnote Studio (made up), Lagos
+March 2024 to present
+- Built the customer dashboard in React, TypeScript and Next.js for 3,000 weekly users.
+- Cut the first page load from 4.1 to 1.6 seconds by splitting bundles and lazy images.
+- Wrote 140 component tests with Jest and Testing Library.
+
+
+Junior Web Developer, Brightline Logistics (made up), Lagos
+January 2023 to February 2024
+- Made 12 landing pages in HTML, CSS and JavaScript from Figma files.
+- Connected order forms to a REST API and fixed accessibility problems.
+
+
+EDUCATION
+BSc Computer Science, Example University, 2022
+
+
+SKILLS
+React, TypeScript, Next.js, Tailwind CSS, Jest, Git, Figma, REST APIs
+

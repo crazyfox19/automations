@@ -257,10 +257,28 @@ model CvProfile {
   country   String?
   // Up to 3 titles from src/lib/job-titles.json that fit the CV
   roles     String[] @default([])
+  // 1 when every fact was checked against a quote in the CV. 0 (older ones): n8n reads the profile once more with the next search.
+  reader    Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("cv_profiles")
+}
+
+// Scores n8n worked out, used again for the same CV text, job, titles, places, remote setting and rubric version.
+model JobScore {
+  // SHA-256 of all of those
+  key       String   @id
+  // SHA-256 of the CV's text, to remove its scores with the CV. Empty for a search without a CV.
+  cvHash    String?  @map("cv_hash")
+  score     Int
+  reason    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Not used for 60 days: removed by n8n
+  usedAt    DateTime @default(now()) @map("used_at") @db.Timestamptz(6)
+
+  @@index([cvHash])
+  @@map("job_scores")
 }
 
 // Job ads collected from the boards every 3 hours by the n8n "Job Pool" workflow, so a search reads them here

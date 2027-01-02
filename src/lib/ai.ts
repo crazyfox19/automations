@@ -18,8 +18,11 @@ function parseJson(text: string): Record<string, unknown> | null {
   }
 }
 
-/** Asks the model for JSON. Null when it sent something else. Throws when it could not be reached. */
-export async function askAi(system: string, user: string, maxTokens: number) {
+/**
+ * Asks the model for JSON. Null when it sent something else. Throws when it could not be reached.
+ * Claude Sonnet 5.5 ignores the temperature today, so nothing may rely on it for steady answers.
+ */
+export async function askAi(system: string, user: string, maxTokens: number, temperature = 1) {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new Error("OPENROUTER_API_KEY is not set");
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -28,7 +31,7 @@ export async function askAi(system: string, user: string, maxTokens: number) {
     body: JSON.stringify({
       model: MODEL,
       max_tokens: maxTokens,
-      temperature: 1,
+      temperature,
       reasoning: { effort: "low" },
       messages: [
         { role: "system", content: system },

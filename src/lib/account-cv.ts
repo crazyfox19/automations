@@ -53,6 +53,14 @@ export async function setSavedCv(tx: Tx, userId: string, cv: NewSavedCv) {
   return (await tx.search.findFirst({ where: { cvKey: old }, select: { id: true } })) ? null : old;
 }
 
+/** Removes the kept scores of these CVs, unless another CV has the same text. Before their profiles go: the text is there. */
+async function dropScores(tx: Tx, keys: string[]) {
+  await tx.$executeRaw`
+    DELETE FROM job_scores s USING cv_profiles p
+    WHERE p.cv_key = ANY(${keys}) AND s.cv_hash = encode(sha256(convert_to(p.cv_text, 'UTF8')), 'hex')
+      AND NOT EXISTS (SELECT 1 FROM cv_profiles o WHERE o.cv_text = p.cv_text AND o.cv_key <> ALL(${keys}))`;
+}
+
 /** Removes a replaced CV, its file and what was read from it, unless something has started using it again. */
 export async function dropUnusedCv(userId: string, key: string | null) {
   if (!key) return;
@@ -66,6 +74,7 @@ export async function dropUnusedCv(userId: string, key: string | null) {
         ]);
         if (search || user) return;
         await deleteObject(key);
+        await dropScores(tx, [key]);
         await tx.cvProfile.deleteMany({ where: { cvKey: key } });
         await tx.cvUpload.updateMany({ where: { cvKey: key }, data: { removedAt: new Date() } });
       },
@@ -102,6 +111,7 @@ export async function removeCvFiles(tx: Tx, userId: string) {
       (UPLOAD_SECONDS + 60) * 1000,
     ).unref();
   }
+  await dropScores(tx, keys);
   await tx.cvProfile.deleteMany({ where: { cvKey: { in: keys } } });
   // The rows stay, so the day's count does too. They go with the account.
   await tx.cvUpload.updateMany({ where: { userId, removedAt: null }, data: { removedAt: new Date() } });
