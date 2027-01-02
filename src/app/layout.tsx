@@ -9,7 +9,7 @@ const geistSans = Geist({
 
 const title = "Job Search: tech jobs anywhere, matched to your CV";
 const description =
-  "Upload your CV and pick your tech roles. Every morning at 7:00 you get matching jobs from anywhere in the world, scored out of 100, with the application already drafted.";
+  "Upload your CV and pick your tech roles. Every morning at 7:00 you get matching jobs from anywhere in the world, scored out of 100, with an application written from your CV when you ask.";
 
 // The share image is opengraph-image.jpg, next to this file.
 export const metadata: Metadata = {

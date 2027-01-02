@@ -5,7 +5,7 @@ const STEPS = [
   { clause: "First, eight job boards are searched.", status: "New", field: "surface surface-plain bg-glacier-2" },
   { clause: "Then it\u2019s matched to your level.", status: "Checked", field: "surface surface-plain bg-glacier-3" },
   { clause: "Then it\u2019s scored against your CV.", status: "Scored", field: "surface surface-plain bg-glacier-4" },
-  { clause: "Last, the application is written.", status: "Drafted", field: "surface surface-navy text-white" },
+  { clause: "Last, you ask and the application is written.", status: "Drafted", field: "surface surface-navy text-white" },
 ] as const;
 
 const CHECKS = ["Fits your level: senior", "Matches where you want to work", "Company site: lumenfinance.com", "Not a duplicate"];

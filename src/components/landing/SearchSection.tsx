@@ -14,7 +14,7 @@ import { getAccount } from "@/lib/session";
 const NEXT = [
   { when: "In about 10 seconds", what: "your results page fills with scored roles." },
   { when: "Every morning at 7:00", what: "new matches land in your inbox." },
-  { when: "Whenever a role takes email applications", what: "the email is written, ready to open in your Gmail." },
+  { when: "Whenever you find one you like", what: "your application is written in one tap." },
 ];
 
 type Params = { searchParams: PageProps<"/">["searchParams"] };

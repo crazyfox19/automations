@@ -127,7 +127,7 @@ const PANELS = [
   {
     tab: "Apply",
     name: "Apply by email",
-    body: "When a role takes applications by email, one button opens the email in your Gmail, addressed and written. Attach your CV and press Send. Nothing is ever sent for you.",
+    body: "When a role takes applications by email, have yours written in one tap, then open it in your Gmail. Attach your CV and press Send. Nothing is ever sent for you.",
     Panel: ApplyPanel,
   },
   {
@@ -145,7 +145,7 @@ const PANELS = [
   {
     tab: "Draft",
     name: "Draft application",
-    body: "Written from your CV for each role that lists an email address. It uses only facts from your CV.",
+    body: "An email or cover letter, written from your CV when you ask. It uses only facts from your CV.",
     Panel: DraftPanel,
   },
 ] as const;
