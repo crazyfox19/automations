@@ -9,7 +9,7 @@ import { Meter } from "@/components/Meter";
 import { useTimeLeft } from "@/components/useTimeLeft";
 import { BOARDS } from "@/components/landing/shared";
 import { CvLimitError, SignedOutError, checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
-import { JOB_TITLE_GROUPS, JOB_TITLES } from "@/lib/job-titles";
+import { JOB_TITLE_GROUPS, JOB_TITLES, type JobTitle } from "@/lib/job-titles";
 import type { Quota } from "@/lib/limits";
 import { CV_LIMIT_REACHED, MAX_LOCATIONS, MAX_ROLES, PLACE_NEEDED, type CvMime } from "@/lib/validation";
 
@@ -83,6 +83,8 @@ const TITLE_WORDS = new Map(
     g.titles.map((t) => [t.label, filterWords(`${g.name} ${t.label} ${t.terms.join(" ")}`)] as const),
   ),
 );
+/** Words of each job title's own name. A title that matches by name is listed before the others. */
+const NAME_WORDS = new Map(JOB_TITLES.map((t) => [t.label, filterWords(t.label)]));
 
 /**
  * "Jobs you want": a box that opens a scrollable list of every job title, grouped, with a tick
@@ -112,13 +114,16 @@ function JobTitlePicker({
 
   const groups = useMemo(() => {
     const typed = filterWords(filter);
-    return JOB_TITLE_GROUPS.map((g) => ({
-      name: g.name,
-      titles: g.titles.filter((t) => {
-        const words = TITLE_WORDS.get(t.label)!;
-        return typed.every((w) => words.some((word) => word.startsWith(w)));
-      }),
-    })).filter((g) => g.titles.length > 0);
+    const matches = (words: string[]) => typed.every((w) => words.some((word) => word.startsWith(w)));
+    const byName = (t: JobTitle) => matches(NAME_WORDS.get(t.label)!);
+    const byAny = (t: JobTitle) => matches(TITLE_WORDS.get(t.label)!);
+    const grouped = (fits: (t: JobTitle) => boolean) =>
+      JOB_TITLE_GROUPS.map((g) => ({ name: g.name, titles: g.titles.filter(fits) })).filter((g) => g.titles.length > 0);
+
+    const named = grouped(byName);
+    if (named.length === 0) return grouped(byAny);
+    const similar = JOB_TITLES.filter((t) => byAny(t) && !byName(t));
+    return similar.length > 0 ? [...named, { name: "Similar titles", titles: similar }] : named;
   }, [filter]);
   const options = groups.flatMap((g) => g.titles.map((t) => t.label));
   const optionId = (i: number) => `${ids.list}-${i}`;
@@ -152,12 +157,14 @@ function JobTitlePicker({
     onToggle(label);
   }
 
-  /** Adds or removes a title, then closes the list, so it doesn't cover the chosen ones. */
-  function pick(i: number) {
+  /** Adds a title, or removes a chosen one, then closes the list, so it doesn't cover the chosen ones. */
+  function pick(i: number, addOnly = false) {
     const label = options[i];
     if (!label) return;
-    if (!chosen.includes(label) && full) return;
-    change(label);
+    const on = chosen.includes(label);
+    if (!on && full) return;
+    if (on && addOnly) setSaid((last) => ({ text: `${label} is already chosen`, turn: last.turn + 1 }));
+    else change(label);
     setFilter("");
     setActive(0);
     setOpen(false);
@@ -171,9 +178,9 @@ function JobTitlePicker({
       const step = e.key === "ArrowDown" ? 1 : -1;
       setActive((i) => (i + step + options.length) % options.length);
     } else if (e.key === "Enter") {
-      // Enter chooses a title; it never sends the form from this box.
+      // Enter adds a title. It never removes one, and never sends the form from this box.
       e.preventDefault();
-      if (open) pick(active);
+      if (open) pick(active, true);
       else setOpen(true);
     } else if (e.key === "Escape") {
       if (open) {
