@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Announcer } from "@/components/Announcer";
@@ -8,13 +9,15 @@ import { hasAnyCv, savedCv } from "@/lib/account-cv";
 import { dailyEnd } from "@/lib/daily-end";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { letterQuota, searchQuota } from "@/lib/limits";
+import { lagosDay, letterQuota, searchQuota } from "@/lib/limits";
 import { getAccount, type Account } from "@/lib/session";
+import { HIDE_TIPS, tipOfDay } from "@/lib/tips";
 import { MIN_SCORE } from "@/lib/validation";
 import { DailyEmail } from "./DailyEmail";
 import { DailyState } from "./DailyState";
 import { LeftToday } from "./LeftToday";
 import { PastSearches, type PastSearch } from "./PastSearches";
+import { ShowTips, TipCard } from "./Tips";
 import { YourCv, type CvFacts } from "./YourCv";
 
 export const metadata: Metadata = {
@@ -110,6 +113,8 @@ async function Dashboard() {
   const account = await getAccount();
   if (!account) redirect("/sign-in");
 
+  // By value: right after "Show tips" deletes the cookie, it is still listed, but empty.
+  const hideTips = (await cookies()).get(HIDE_TIPS)?.value === "1";
   const [{ rows, total, newest }, cv, anyCv, facts, searches, letters] = await Promise.all([
     loadSearches(account),
     savedCv(account.id),
@@ -119,12 +124,18 @@ async function Dashboard() {
     letterQuota(account),
   ]);
 
+  const now = new Date();
+  const today = lagosDay(now);
+
   return (
     <Announcer>
       <DailyState on={newest?.dailyEmails ?? false} end={newest && dailyEnd(newest.createdAt)} searchId={newest?.id}>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:items-start lg:gap-8">
           <div className="contents lg:flex lg:flex-col lg:gap-5">
-            <div className="order-4 lg:order-none">
+            {!hideTips && (
+              <TipCard today={tipOfDay(today.start)} until={{ resetsAt: today.end.toISOString(), now: now.toISOString() }} />
+            )}
+            <div className="order-4 lg:order-none lg:not-first:mt-3">
               <PastSearches searches={rows} total={total} />
             </div>
             {newest && (
@@ -149,6 +160,7 @@ async function Dashboard() {
             )}
           </div>
         </div>
+        {hideTips && <ShowTips />}
       </DailyState>
     </Announcer>
   );

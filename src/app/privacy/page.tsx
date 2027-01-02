@@ -49,6 +49,7 @@ export default function PrivacyPage() {
                   ["Your searches and results:", "the job titles and places you chose, the jobs we found and how each one scored."],
                   ["Your letters:", "the application emails and cover letters you asked for."],
                   ["Your sign-ins:", "when each device signed in, its browser and its internet address."],
+                  ["On your device:", "a cookie that keeps you signed in and, if you hide the tips on your dashboard, one that remembers it."],
                 ]}
               />
             </Part>
