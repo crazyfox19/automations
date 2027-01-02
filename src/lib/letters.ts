@@ -42,10 +42,12 @@ export async function beingWritten(userId: string, jobId: string): Promise<Lette
   return LETTER_KINDS.find((kind) => kind === letter?.kind) ?? null;
 }
 
-export type CvState = "ready" | "reading" | "unreadable" | "deleted";
+/** "none": the search was made without a CV, or "Delete CV" removed it. "deleted": only the file is gone. */
+export type CvState = "ready" | "reading" | "unreadable" | "deleted" | "none";
 
 /** Whether letters can be written from a search's CV. `started` is false when n8n never began reading it. */
-export async function searchCv(cvKey: string): Promise<{ state: CvState; text: string; started: boolean }> {
+export async function searchCv(cvKey: string | null): Promise<{ state: CvState; text: string; started: boolean }> {
+  if (!cvKey) return { state: "none", text: "", started: false };
   const profile = await db().cvProfile.findUnique({ where: { cvKey }, select: { status: true, cvText: true } });
   const started = profile !== null;
   if (profile?.cvText) return { state: "ready", text: profile.cvText, started };

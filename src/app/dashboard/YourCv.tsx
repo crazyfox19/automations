@@ -17,9 +17,12 @@ const MAX_POLLS = 35;
 
 export function YourCv({
   cv,
+  canDelete,
   facts,
 }: {
   cv: { name: string; size: number; savedOn: string; savedAt: string } | null;
+  /** There is a CV saved, or on one of their searches. */
+  canDelete: boolean;
   facts: CvFacts;
 }) {
   const router = useRouter();
@@ -129,9 +132,9 @@ export function YourCv({
         <button type="button" disabled={busy !== null} onClick={() => input.current?.click()} className={outlineButton}>
           {busy ?? (cv ? "Replace CV" : "Add CV")}
         </button>
-        {cv && (
+        {canDelete && (
           <button type="button" disabled={busy !== null} onClick={openDelete} className={`${textButton} text-danger`}>
-            Delete
+            {cv ? "Delete" : "Delete CVs from searches"}
           </button>
         )}
         <input
@@ -151,12 +154,12 @@ export function YourCv({
       <p className="mt-4 text-sm leading-relaxed text-steel-deep sm:mt-5">
         {cv && "Every search and letter uses this CV. "}It’s kept in a private store. Delete it any time.
       </p>
-      {asking && <ConfirmDelete onClose={() => setAsking(false)} onDeleted={() => router.refresh()} />}
+      {asking && <ConfirmDelete saved={cv !== null} onClose={() => setAsking(false)} onDeleted={() => router.refresh()} />}
     </section>
   );
 }
 
-function ConfirmDelete({ onClose, onDeleted }: { onClose: () => void; onDeleted: () => void }) {
+function ConfirmDelete({ saved, onClose, onDeleted }: { saved: boolean; onClose: () => void; onDeleted: () => void }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const remove = async () => {
     setState("busy");
@@ -173,10 +176,11 @@ function ConfirmDelete({ onClose, onDeleted }: { onClose: () => void; onDeleted:
     <Dialog labelledBy="delete-heading" onClose={() => state !== "busy" && onClose()} className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
       <div className="p-6 sm:p-7">
         <h2 id="delete-heading" className="text-xl font-semibold">
-          Delete your saved CV?
+          {saved ? "Delete your saved CV?" : "Delete the CVs on your searches?"}
         </h2>
         <p className="mt-2 text-[15px] leading-relaxed">
-          The file and what we read from it are removed. Past results stay. Your 7:00 email stops until your next search.
+          {saved ? "The file and what we read from it are removed." : "The files and what we read from them are removed."} Past
+          results stay. Your 7:00 email stops until you turn it back on.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button

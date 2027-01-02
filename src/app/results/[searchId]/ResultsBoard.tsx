@@ -23,6 +23,8 @@ type Payload = {
     locations: string[];
     remoteOnly: boolean;
     createdAt: string;
+    /** Whether the search has a CV to match with. */
+    hasCv: boolean;
   };
   /** The top jobs only; `total` counts them all. */
   jobs: Job[];
@@ -307,7 +309,8 @@ function NoMatches({ search }: { search: Payload["search"] }) {
     <div className={`${card} p-8 sm:p-10`}>
       <h2 className="text-2xl font-semibold text-navy">No strong matches this time</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
-        We checked job boards for {searchedFor(search)}, and none scored {MIN_SCORE} or more against your CV. Your newest
+        We checked job boards for {searchedFor(search)}, and none scored {MIN_SCORE} or more{" "}
+        {search.hasCv ? "against your CV" : "on your job titles and places"}. Your newest
         search runs again every morning at 7:00 Lagos time, and strong matches are emailed to you.
       </p>
       <Link
@@ -325,7 +328,8 @@ function EmptyState({ search }: { search: Payload["search"] }) {
     <div className={`${card} p-8 sm:p-10`}>
       <h2 className="text-2xl font-semibold text-navy">Searching for matches…</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink [overflow-wrap:anywhere]">
-        We’re checking job boards for {searchedFor(search)}, then scoring each one against your CV. This usually
+        We’re checking job boards for {searchedFor(search)}, then scoring each one{" "}
+        {search.hasCv ? "against your CV" : "on your job titles and places"}. This usually
         takes about 10 seconds. Matches show up here automatically.
       </p>
       <div className="mt-6 h-2 w-full max-w-sm overflow-hidden rounded-full bg-glacier" aria-hidden>

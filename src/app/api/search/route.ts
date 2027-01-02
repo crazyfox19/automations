@@ -7,9 +7,9 @@ import { callN8n } from "@/lib/n8n";
 import { resolvePlaces } from "@/lib/places";
 import { presignDownload } from "@/lib/r2";
 import { getAccount, signInFirst } from "@/lib/session";
-import { searchSchema } from "@/lib/validation";
+import { PLACE_NEEDED, searchSchema } from "@/lib/validation";
 
-// Step 2 of 2: check the uploaded CV, save the search, hand off to n8n.
+// Step 2 of 2: check the uploaded CV, if there is one, save the search, hand off to n8n.
 export async function POST(request: Request) {
   // The matches go to the account's email, never to one sent with the request.
   const account = await getAccount();
@@ -36,18 +36,22 @@ export async function POST(request: Request) {
   }
 
   // A newly uploaded CV, or the one saved on the account: then the key comes from the account, never the request.
+  // With neither, the search matches on titles and places only.
   const cvKey = input.cvKey ?? (await savedCvKey(account.id));
-  if (!cvKey) return NextResponse.json({ error: "Add your CV (PDF or DOCX, up to 5 MB)." }, { status: 400 });
-  if (!(await mayUseCv(cvKey, account.id))) {
-    return NextResponse.json({ error: CV_CHECK_ERRORS.missing, badCv: true }, { status: 400 });
-  }
-  // The object must exist, be within the size limit, and really be a PDF or DOCX.
-  const check = await checkUploadedCv(cvKey);
-  if (check !== "ok") {
-    return NextResponse.json({ error: CV_CHECK_ERRORS[check], badCv: true }, { status: 400 });
+  if (cvKey) {
+    if (!(await mayUseCv(cvKey, account.id))) {
+      return NextResponse.json({ error: CV_CHECK_ERRORS.missing, badCv: true }, { status: 400 });
+    }
+    // The object must exist, be within the size limit, and really be a PDF or DOCX.
+    const check = await checkUploadedCv(cvKey);
+    if (check !== "ok") {
+      return NextResponse.json({ error: CV_CHECK_ERRORS[check], badCv: true }, { status: 400 });
+    }
+  } else if (places.length === 0) {
+    return NextResponse.json({ error: PLACE_NEEDED }, { status: 400 });
   }
 
-  const saveCv = input.saveCv && input.cvKey ? { key: cvKey, name: input.cvName ?? "CV" } : null;
+  const saveCv = input.saveCv && input.cvKey ? { key: input.cvKey, name: input.cvName ?? "CV" } : null;
   const { search, replacedCv, quota } = await createSearchWithinLimit(
     account,
     { name: input.name, cvKey, roles: input.roles, locations, places, remoteOnly: input.remoteOnly },
@@ -64,12 +68,11 @@ export async function POST(request: Request) {
 
   let status: "sent" | "failed" = "failed";
   try {
-    const cvUrl = await presignDownload(cvKey);
     const res = await callN8n(
       "job-search",
       {
         searchId: search.id,
-        cvUrl,
+        ...(cvKey && { cvUrl: await presignDownload(cvKey) }),
         email: account.email,
         roles: input.roles,
         locations,

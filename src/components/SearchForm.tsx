@@ -11,7 +11,7 @@ import { BOARDS } from "@/components/landing/shared";
 import { SignedOutError, checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
 import { JOB_TITLE_GROUPS, JOB_TITLES } from "@/lib/job-titles";
 import type { Quota } from "@/lib/limits";
-import { MAX_LOCATIONS, MAX_ROLES, type CvMime } from "@/lib/validation";
+import { MAX_LOCATIONS, MAX_ROLES, PLACE_NEEDED, type CvMime } from "@/lib/validation";
 
 type Stage = "idle" | "uploading" | "starting";
 type PickedPlace = { id: string; label: string };
@@ -495,6 +495,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
     email: useId(),
     emailHint: useId(),
     cv: useId(),
+    cvHint: useId(),
     error: useId(),
     saveHint: useId(),
     remote: useId(),
@@ -639,8 +640,13 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
       setFileError(null);
       return setError(`${fileError} Pick another file, or press Search jobs again to use ${saved.name}.`);
     }
-    if (!file && !saved) return setError(fileError ?? "Add your CV (PDF or DOCX, up to 5 MB).");
+    if (fileError) {
+      // The same without a saved CV: a search with no CV only when they mean it.
+      setFileError(null);
+      return setError(`${fileError} Pick another file, or press Search jobs again to search without a CV.`);
+    }
     if (roles.length === 0) return setError("Choose at least one job title from the list.");
+    if (!file && !saved && places.length === 0) return setError(PLACE_NEEDED);
 
     try {
       let cvKey: string | undefined;
@@ -678,8 +684,13 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
       if (res.status === 401) refresh();
       // The CV is gone or unusable: that upload can't be sent again, and the saved one may have changed.
       if (data.badCv) {
-        clearFile(null);
         refresh();
+        if (file) {
+          // Shown under the field, so the next press asks before searching without it.
+          clearFile(data.error);
+          setStage("idle");
+          return;
+        }
       }
       if (!res.ok) throw new Error(data.error ?? "The search could not start.");
       sent.current = true;
@@ -754,7 +765,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
 
         <div>
           <label htmlFor={ids.cv} className={labelClass}>
-            CV
+            CV (optional)
           </label>
           <div className="relative">
             <label
@@ -809,6 +820,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
                 className="sr-only"
                 onChange={(e) => takeFile(e.target.files?.[0])}
                 aria-invalid={fileError ? true : undefined}
+                aria-describedby={!file && !saved ? ids.cvHint : undefined}
               />
             </label>
             {!file && saved && (
@@ -826,6 +838,11 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
               </button>
             )}
           </div>
+          {!file && !saved && (
+            <p id={ids.cvHint} className="mt-2 text-sm text-steel-deep">
+              Without a CV, we match on your job titles and places only.
+            </p>
+          )}
           {file && (
             <label className="mt-2 flex cursor-pointer items-start gap-3 rounded-[10px] bg-glacier p-4 sm:py-3.5">
               <input
@@ -861,7 +878,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
             {roleLimit
               ? `That’s the most: ${MAX_ROLES} job titles. Remove one to choose another.`
               : roles.length > 0
-                ? `${roles.length} of ${MAX_ROLES} chosen. Up to 3 more titles that fit your CV are searched too.`
+                ? `${roles.length} of ${MAX_ROLES} chosen.${file || saved ? " Up to 3 more titles that fit your CV are searched too." : ""}`
                 : "Choose up to 8: software, data, AI training, design, support, marketing, writing and more."}
           </p>
         </div>

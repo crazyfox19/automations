@@ -57,8 +57,8 @@ export async function createSearchWithinLimit(
   return db().$transaction(async (tx) => {
     await lockUser(tx, account.id);
     // Checked again under the lock: the CV may have been deleted or replaced in another tab since the route looked.
-    const file = await headObject(data.cvKey);
-    if (!file) return { search: null, replacedCv: null, quota: null };
+    const file = data.cvKey ? await headObject(data.cvKey) : null;
+    if (data.cvKey && !file) return { search: null, replacedCv: null, quota: null };
     if (!isOwner(account.email)) {
       const now = new Date();
       const used = await searchesToday(tx, account.id, now);
@@ -67,8 +67,8 @@ export async function createSearchWithinLimit(
       }
     }
     const search = await tx.search.create({ data: { ...data, userId: account.id, email: account.email } });
-    const replacedCv = saveCv && (await setSavedCv(tx, account.id, { ...saveCv, size: file.size }));
-    return { search, replacedCv, quota: null };
+    const replacedCv = saveCv && file && (await setSavedCv(tx, account.id, { ...saveCv, size: file.size }));
+    return { search, replacedCv: replacedCv || null, quota: null };
   });
 }
 

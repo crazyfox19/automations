@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Footer } from "@/components/Footer";
 import { PageHeader } from "@/components/PageHeader";
-import { cvStillThere, savedCv } from "@/lib/account-cv";
+import { hasAnyCv, savedCv } from "@/lib/account-cv";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { letterQuota, searchQuota } from "@/lib/limits";
@@ -53,7 +53,6 @@ async function loadSearches(account: Account) {
         dailyEmails: true,
         status: true,
         createdAt: true,
-        cvKey: true,
       },
     }),
     db().search.count({ where: { userId: account.id } }),
@@ -108,14 +107,14 @@ async function Dashboard() {
   const account = await getAccount();
   if (!account) redirect("/sign-in");
 
-  const [{ rows, total, newest }, cv, facts, searches, letters] = await Promise.all([
+  const [{ rows, total, newest }, cv, anyCv, facts, searches, letters] = await Promise.all([
     loadSearches(account),
     savedCv(account.id),
+    hasAnyCv(account.id),
     cvFacts(account.id),
     searchQuota(account),
     letterQuota(account),
   ]);
-  const needsCv = newest !== null && !newest.dailyEmails && !(await cvStillThere(newest.cvKey));
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:items-start lg:gap-8">
@@ -125,7 +124,7 @@ async function Dashboard() {
         </div>
         {newest && (
           <div className="order-3 lg:order-none">
-            <DailyEmail key={`${newest.id} ${needsCv}`} on={newest.dailyEmails} needsCv={needsCv} email={account.email} />
+            <DailyEmail key={newest.id} on={newest.dailyEmails} email={account.email} />
           </div>
         )}
       </div>
@@ -133,6 +132,7 @@ async function Dashboard() {
         <div className="order-2">
           <YourCv
             cv={cv && { name: cv.name, size: cv.size, savedOn: shortDate(cv.savedAt), savedAt: cv.savedAt.toISOString() }}
+            canDelete={anyCv}
             facts={facts}
           />
         </div>

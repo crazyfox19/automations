@@ -347,6 +347,14 @@ function WritePanel({
       </>,
     );
   }
+  if (mine.cv === "none") {
+    return panel(
+      <>
+        {title}
+        <p className="mt-3 text-[15px] leading-relaxed">Writing an application needs your CV. Add it on your next search.</p>
+      </>,
+    );
+  }
   if (mine.cv === "deleted" || mine.cv === "unreadable") {
     return panel(
       <>

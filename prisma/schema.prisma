@@ -100,7 +100,8 @@ model Search {
   name        String
   email       String
   // R2 object key. Presigned links expire, so the key is stored, not the link.
-  cvKey       String   @map("cv_key")
+  // Empty when the search was made without a CV, or the CV was deleted: then titles and places do the matching.
+  cvKey       String?  @map("cv_key")
   // Job titles from the drop-down (src/lib/job-titles.json). Older searches have free text.
   roles       String[]
   // Up to 3 more titles from the list that fit the CV, picked when the CV was read. Searched after the person's own.

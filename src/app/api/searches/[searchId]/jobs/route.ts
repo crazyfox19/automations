@@ -28,6 +28,7 @@ export async function GET(
       remoteOnly: true,
       createdAt: true,
       userId: true,
+      cvKey: true,
       _count: { select: { jobs: { where: shown } } },
       jobs: {
         where: shown,
@@ -59,12 +60,12 @@ export async function GET(
     return NextResponse.json({ error: "Search not found." }, { status: 404 });
   }
 
-  const { jobs, _count, userId, ...meta } = search;
+  const { jobs, _count, userId, cvKey, ...meta } = search;
   // Results links are public, so what was written from the CV is only mentioned to the search's owner.
   const owner = userId !== null && (await getAccount())?.id === userId;
   return NextResponse.json(
     {
-      search: meta,
+      search: { ...meta, hasCv: cvKey !== null },
       jobs: jobs.map(({ applyEmail, _count: written, ...job }) => ({
         ...job,
         applyEmail: plainEmail(applyEmail),

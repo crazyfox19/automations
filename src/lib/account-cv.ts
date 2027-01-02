@@ -1,6 +1,6 @@
 import "server-only";
 import { db, lockUser, type Tx } from "./db";
-import { deleteObject, headObject } from "./r2";
+import { deleteObject } from "./r2";
 
 export type SavedCv = { name: string; size: number; savedAt: Date };
 
@@ -18,6 +18,15 @@ export async function savedCvKey(userId: string) {
   return (await db().user.findUnique({ where: { id: userId }, select: { cvKey: true } }))?.cvKey ?? null;
 }
 
+/** Whether "Delete CV" has anything to delete: a saved CV, or one on any of their searches. */
+export async function hasAnyCv(userId: string) {
+  const [user, search] = await Promise.all([
+    savedCvKey(userId),
+    db().search.findFirst({ where: { userId, cvKey: { not: null } }, select: { id: true } }),
+  ]);
+  return user !== null || search !== null;
+}
+
 export type NewSavedCv = { key: string; name: string; size: number };
 
 /** Moves the daily email to a CV replaced on the dashboard, when the newest search used the saved one. */
@@ -26,7 +35,7 @@ export async function moveNewestSearch(tx: Tx, userId: string, key: string) {
     tx.user.findUnique({ where: { id: userId }, select: { cvKey: true } }),
     tx.search.findFirst({ where: { userId }, orderBy: { createdAt: "desc" }, select: { id: true, cvKey: true } }),
   ]);
-  if (!newest || newest.cvKey !== user?.cvKey) return;
+  if (!newest?.cvKey || newest.cvKey !== user?.cvKey) return;
   await tx.search.update({ where: { id: newest.id }, data: { cvKey: key } });
 }
 
@@ -66,8 +75,8 @@ export async function dropUnusedCv(userId: string, key: string | null) {
 
 /**
  * "Delete CV": every CV file of this person (the saved one and those on their searches) and what was read from
- * them, then the saved fields and the daily email, which can't run without a CV. Files go first: if storage fails,
- * the database still lists them and the person can try again.
+ * them. Their searches stay, without a CV, and the daily email stops until they turn it back on. Files go first: if
+ * storage fails, the database still lists them and the person can try again.
  */
 export async function deleteAllCvs(userId: string) {
   await db().$transaction(
@@ -81,16 +90,8 @@ export async function deleteAllCvs(userId: string) {
       await Promise.all(keys.map((key) => deleteObject(key)));
       await tx.cvProfile.deleteMany({ where: { cvKey: { in: keys } } });
       await tx.user.update({ where: { id: userId }, data: { cvKey: null, cvName: null, cvSize: null, cvSavedAt: null } });
-      await tx.search.updateMany({ where: { userId }, data: { dailyEmails: false } });
+      await tx.search.updateMany({ where: { userId }, data: { cvKey: null, dailyEmails: false } });
     },
     { timeout: 30_000 },
   );
 }
-
-/** Whether the 07:00 run can use this search's CV: it was read, or the file is still there to read. */
-export async function cvStillThere(cvKey: string) {
-  const profile = await db().cvProfile.findUnique({ where: { cvKey }, select: { status: true } });
-  return profile?.status === "ready" || (await headObject(cvKey)) !== null;
-}
-
-export const DAILY_NEEDS_CV = "Your daily email needs a CV. It turns back on with your next search.";

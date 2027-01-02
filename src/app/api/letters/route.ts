@@ -9,6 +9,7 @@ import { letterSchema } from "@/lib/validation";
 
 const SIGN_IN = "Sign in to write your application";
 const CV_ERRORS = {
+  none: "Writing an application needs your CV. Add it on your next search.",
   deleted: "The CV from this search was deleted.",
   unreadable: "We couldn’t read the CV from this search.",
   reading: "We’re still reading your CV. Try again in a minute.",

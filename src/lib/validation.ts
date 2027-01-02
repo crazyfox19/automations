@@ -13,6 +13,9 @@ export const CV_TYPES = {
 
 export type CvMime = keyof typeof CV_TYPES;
 
+/** Shown by the form and the search route: without a CV, a place is the only way to know where someone can work. */
+export const PLACE_NEEDED = "Add at least one place, so we know where you can work.";
+
 export const MAX_ROLES = 8;
 export const MAX_LOCATIONS = 8;
 
@@ -61,7 +64,7 @@ export const saveCvSchema = z.object({ cvKey: z.string().regex(CV_KEY), cvName: 
 
 export const searchSchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(120),
-  // A newly uploaded CV. Left out to use the one saved on the account, whose key only the server knows.
+  // A newly uploaded CV. Left out to use the one saved on the account, whose key only the server knows, or none.
   cvKey: z.string().regex(CV_KEY, "Upload your CV again").optional(),
   cvName: cvNameSchema.optional(),
   /** "Save this CV to my account": only for a newly uploaded CV. */

@@ -7,7 +7,7 @@ type State =
   | { kind: "loading" }
   | { kind: "notFound" }
   | { kind: "loadError" }
-  | { kind: "ready"; on: boolean; needsCv: boolean; busy: boolean; failed: boolean; saved: boolean };
+  | { kind: "ready"; on: boolean; busy: boolean; failed: boolean; saved: boolean };
 
 const card = "rounded-2xl border border-steel bg-white p-8 shadow-soft sm:p-10";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
@@ -26,8 +26,8 @@ export function DailyEmails({ searchId }: { searchId: string }) {
         if (!live) return;
         if (res.status === 404) return setState({ kind: "notFound" });
         if (!res.ok) throw new Error(String(res.status));
-        const { on, needsCv } = (await res.json()) as { on: boolean; needsCv: boolean };
-        if (live) setState({ kind: "ready", on, needsCv, busy: false, failed: false, saved: false });
+        const { on } = (await res.json()) as { on: boolean };
+        if (live) setState({ kind: "ready", on, busy: false, failed: false, saved: false });
       })
       .catch(() => live && setState({ kind: "loadError" }));
     return () => {
@@ -43,10 +43,8 @@ export function DailyEmails({ searchId }: { searchId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ on }),
       });
-      // 409: the CV was deleted since this page opened.
-      const needsCv = res.status === 409;
-      if (!res.ok && !needsCv) throw new Error(String(res.status));
-      setState({ kind: "ready", on: on && !needsCv, needsCv, busy: false, failed: false, saved: !needsCv });
+      if (!res.ok) throw new Error(String(res.status));
+      setState({ kind: "ready", on, busy: false, failed: false, saved: true });
     } catch {
       setState((s) => (s.kind === "ready" ? { ...s, busy: false, failed: true } : s));
     }
@@ -75,16 +73,14 @@ export function DailyEmails({ searchId }: { searchId: string }) {
     );
   }
 
-  const { on, needsCv, busy, failed, saved } = state;
+  const { on, busy, failed, saved } = state;
   return (
     <div className={card}>
       <h2 className="text-2xl font-semibold text-navy">{on ? "Stop daily emails?" : "Daily emails are off"}</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink">
         {on
           ? "Your search stops running each morning, and you stop getting match emails. Your results page stays as it is."
-          : needsCv
-            ? "Your daily email needs a CV. It turns back on with your next search."
-            : "Your search no longer runs each morning, and no match emails are sent. Your results page stays as it is. Running a new search turns them back on."}
+          : "Your search no longer runs each morning, and no match emails are sent. Your results page stays as it is. Running a new search turns them back on."}
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         {on ? (
@@ -98,11 +94,9 @@ export function DailyEmails({ searchId }: { searchId: string }) {
           </>
         ) : (
           <>
-            {!needsCv && (
-              <button type="button" disabled={busy} onClick={() => turn(true)} className={secondary}>
-                {busy ? "Turning on…" : "Turn daily emails back on"}
-              </button>
-            )}
+            <button type="button" disabled={busy} onClick={() => turn(true)} className={secondary}>
+              {busy ? "Turning on…" : "Turn daily emails back on"}
+            </button>
             <Link href={resultsHref} className={`rounded font-medium text-navy underline underline-offset-4 ${focusRing}`}>
               See your results
             </Link>
