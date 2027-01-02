@@ -249,13 +249,27 @@
       }
     },
     {
+      "parameters": {
+        "jsCode": "// A DOCX is a zip, but the next node goes by the file's ending and refuses \".docx\".\nconst item = $input.first();\nconst file = (item.binary || {}).data;\nif (file) {\n  file.fileExtension = 'zip';\n  file.mimeType = 'application/zip';\n  file.fileName = 'cv.zip';\n}\nreturn [item];"
+      },
+      "id": "4b0d8e63-91c7-4f2a-a5de-6c13f79b20e4",
+      "name": "Call It A Zip",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1792,
+        420
+      ]
+    },
+    {
       "id": "bd967657-98a3-499e-bd4b-47f50b93036b",
       "name": "Unzip DOCX",
       "type": "n8n-nodes-base.compression",
       "typeVersion": 1.2,
       "onError": "continueRegularOutput",
       "position": [
-        1792,
+        2016,
         420
       ],
       "parameters": {}
@@ -267,7 +281,7 @@
       "typeVersion": 2,
       "onError": "continueRegularOutput",
       "position": [
-        2016,
+        2240,
         420
       ],
       "parameters": {
@@ -280,7 +294,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2240,
+        2464,
         300
       ],
       "parameters": {
@@ -309,7 +323,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2464,
+        2688,
         300
       ],
       "parameters": {
@@ -345,7 +359,7 @@
       "retryOnFail": true,
       "onError": "continueRegularOutput",
       "position": [
-        4032,
+        4256,
         200
       ],
       "parameters": {
@@ -368,7 +382,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        4032,
+        4256,
         420
       ],
       "parameters": {
@@ -392,7 +406,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4384,
+        4608,
         200
       ],
       "parameters": {
@@ -405,7 +419,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        4608,
+        4832,
         200
       ],
       "parameters": {
@@ -428,7 +442,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        4032,
+        4256,
         860
       ],
       "parameters": {
@@ -451,7 +465,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2688,
+        2912,
         520
       ],
       "parameters": {
@@ -486,7 +500,7 @@
       "typeVersion": 1,
       "onError": "continueRegularOutput",
       "position": [
-        2912,
+        3136,
         620
       ],
       "parameters": {
@@ -506,7 +520,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3136,
+        3360,
         760
       ],
       "onError": "continueRegularOutput",
@@ -520,7 +534,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3360,
+        3584,
         760
       ],
       "onError": "continueRegularOutput",
@@ -554,7 +568,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3584,
+        3808,
         760
       ],
       "parameters": {
@@ -567,7 +581,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3808,
+        4032,
         760
       ],
       "parameters": {
@@ -854,7 +868,7 @@
         ],
         [
           {
-            "node": "Unzip DOCX",
+            "node": "Call It A Zip",
             "type": "main",
             "index": 0
           }
@@ -971,6 +985,17 @@
         [
           {
             "node": "Text Kept Already?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call It A Zip": {
+      "main": [
+        [
+          {
+            "node": "Unzip DOCX",
             "type": "main",
             "index": 0
           }
