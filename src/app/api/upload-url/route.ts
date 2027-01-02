@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const parsed = uploadUrlSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Upload a PDF or DOCX file of 5 MB or less." },
+      { error: "Upload a PDF, DOCX, JPG or PNG file of 5 MB or less." },
       { status: 400 },
     );
   }

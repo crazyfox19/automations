@@ -5,17 +5,18 @@ import { searchCv } from "@/lib/letters";
 import { checkQuota, reserveCheck } from "@/lib/limits";
 import { callN8n } from "@/lib/n8n";
 import { getAccount } from "@/lib/session";
+import { OR_WORD } from "@/lib/validation";
 
 const CV_ERRORS = {
   none: "Add a CV first, so there is something to check.",
   deleted: "We couldn’t find this CV. Add it again.",
-  unreadable: "We couldn’t read the text in this CV, so it can’t be checked.",
+  unreadable: `We couldn’t read the text in this CV, so it can’t be checked. ${OR_WORD}`,
   reading: "We’re still reading your CV. Try again in a minute.",
 };
 const NO_ADS = "Run a search first, so your CV can be compared with real job ads.";
 const SEARCHING = "Your search is still running. Try again in a minute.";
-/** Runs take about 10 seconds; one still going after this has stopped (same as the dashboard). */
-const SEARCH_LIMIT_MS = 90_000;
+/** Runs take about 10 seconds, or up to a minute more when the CV is a picture; one still going after this has stopped (same as the dashboard). */
+const SEARCH_LIMIT_MS = 150_000;
 
 const sorry = (error: string, status = 409) => Response.json({ error }, { status });
 

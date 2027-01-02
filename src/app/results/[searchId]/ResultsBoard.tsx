@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import { sourceName } from "@/lib/sources";
-import { JOBS_MAX, JOBS_PAGE, MIN_SCORE } from "@/lib/validation";
+import { JOBS_MAX, JOBS_PAGE, MIN_SCORE, OR_WORD } from "@/lib/validation";
 import { ApplyDialog, type Edits, type Job } from "./ApplyDialog";
 
 /** While a search runs, check every second; after that, every 15. */
 const SEARCHING_MS = 1_000;
 const REFRESH_MS = 15_000;
-/** Runs take about 10 seconds. After 90, treat the search as finished even if n8n never marked it done. */
-const SEARCH_LIMIT_MS = 90_000;
+/** Runs take about 10 seconds, or up to a minute more when the CV is a picture. After 150, treat the search as finished even if n8n never marked it done. */
+const SEARCH_LIMIT_MS = 150_000;
 /** Statuses n8n sets when a search has ended (see the Search model in prisma/schema.prisma). */
 const FINISHED = ["done", "failed", "no_cv_text"];
 
@@ -292,7 +292,7 @@ function NoCvText() {
       <h2 className="text-2xl font-semibold text-navy">We couldn’t read your CV</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink">
         The file has no text we can read. It may be a scanned picture of the pages. Save your CV as a PDF from Word or
-        Google Docs, so its text can be selected, then search again.
+        Google Docs, so its text can be selected, then search again. {OR_WORD}
       </p>
       <Link
         href="/#search"

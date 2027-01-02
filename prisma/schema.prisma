@@ -117,7 +117,7 @@ model Search {
   dailyEmails Boolean  @default(true) @map("daily_emails")
   // pending: row saved; sent: n8n accepted the webhook; failed: the webhook call failed;
   // done: n8n finished scoring (set by its "Mark Search Done" node, again after each 07:00 run);
-  // no_cv_text: the CV had no readable text (a scanned image, for example).
+  // no_cv_text: the CV had no readable text, and the AI model found none in its picture either.
   status      String   @default("pending")
   // Whether it used up one of the person's searches for the day. Off when it could not be handed to n8n.
   // Kept apart from status, which n8n changes on every run.
@@ -246,7 +246,7 @@ model CvCheck {
 // still fills in the form, and reused by every run of that search.
 model CvProfile {
   cvKey     String   @id @map("cv_key")
-  // reading, ready, or failed (no readable text)
+  // reading, ready, or failed (no readable text). Failed without cv_text: the AI model looked at the picture and found none, so it isn't asked again.
   status    String   @default("reading")
   cvText    String?  @map("cv_text")
   // entry, mid, senior or lead

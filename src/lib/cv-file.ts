@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { deleteObject, headObject, readFirstBytes } from "./r2";
-import { CV_TYPES, MAX_CV_BYTES, sniffCvType } from "./validation";
+import { CV_INVALID, CV_TYPES, MAX_CV_BYTES, sniffCvType } from "./validation";
 
 /**
- * Checks an uploaded CV: the object exists, is 5 MB or less, and really is the PDF or DOCX its key says.
+ * Checks an uploaded CV: the object exists, is 5 MB or less, and really is the PDF, DOCX, JPG or PNG its key says.
  * A file that fails the check is deleted.
  */
 export async function checkUploadedCv(key: string): Promise<"ok" | "missing" | "invalid"> {
@@ -32,5 +32,5 @@ export async function mayUseCv(key: string, userId: string) {
 
 export const CV_CHECK_ERRORS = {
   missing: "We could not find your CV. Upload it again.",
-  invalid: "That file is not a valid PDF or DOCX of 5 MB or less.",
+  invalid: CV_INVALID,
 } as const;

@@ -30,8 +30,8 @@ npm run dev                 # http://localhost:3000
 
 ## How a search flows
 
-1. As soon as a CV is picked, the browser checks the file (PDF or DOCX, 5 MB at most, real magic bytes), asks `POST /api/upload-url` for a presigned PUT URL and uploads the CV straight to R2, so the file never passes through the app server.
-2. Once uploaded, `POST /api/cv-read` checks the object in R2 (size, type, first bytes) and asks n8n to read it. n8n stores the text, level, years, country and up to 3 fitting job titles in `cv_profiles`, so the search doesn't wait for it later.
+1. As soon as a CV is picked, the browser checks the file (PDF, DOCX, JPG or PNG, 5 MB at most, real magic bytes), asks `POST /api/upload-url` for a presigned PUT URL and uploads the CV straight to R2, so the file never passes through the app server.
+2. Once uploaded, `POST /api/cv-read` checks the object in R2 (size, type, first bytes) and asks n8n to read it. n8n stores the text, level, years, country and up to 3 fitting job titles in `cv_profiles`, so the search doesn't wait for it later. A picture (JPG, PNG, or a PDF with no text in it) is sent once to the same AI model, which copies out its text.
 3. Job titles are chosen from the list in `src/lib/job-titles.json` (101 titles in 17 groups); the server accepts no others.
 4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days; without a CV it is left out, a place is required, and jobs are matched on titles and places only.
 5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every second while the search runs and every 15 seconds after. It returns the jobs scoring 50 or more and their `total`, those for the titles the person chose first, then those for the titles n8n added from the CV (under "Other titles that fit your CV"), highest score first in each; "Show more" raises the limit by 40, up to 1,000. The match email uses the same order.

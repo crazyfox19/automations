@@ -4,16 +4,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
 import { checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
+import { CV_ACCEPT, OR_WORD, cvBadge } from "@/lib/validation";
 import { card, focusRing, outlineButton, textButton } from "./styles";
 
 /**
- * What was read from the saved CV. "reading" until n8n has read it, a few seconds after the upload; "unread" when
+ * What was read from the saved CV. "reading" until n8n has read it, a few seconds after the upload, or up to a minute for a picture; "unread" when
  * that didn't happen.
  */
 export type CvFacts = { status: "reading" | "unread" | "ready" | "failed"; read: string; titles: string[] };
 
 const POLL_MS = 2_000;
-const MAX_POLLS = 35;
+const MAX_POLLS = 65;
 
 export function YourCv({
   cv,
@@ -92,12 +93,12 @@ export function YourCv({
         <>
           <div className="mt-3 flex items-center gap-3.5 sm:mt-4">
             <span aria-hidden className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg bg-glacier-2 text-xs font-bold text-navy sm:h-[3.25rem] sm:w-11">
-              {cv.name.toLowerCase().endsWith(".docx") ? "DOCX" : "PDF"}
+              {cvBadge(cv.name)}
             </span>
             <div className="min-w-0">
               <p className="font-medium [overflow-wrap:anywhere]">{cv.name}</p>
               <p className="text-sm text-steel-deep">
-                Saved {cv.savedOn} · {cv.name.toLowerCase().endsWith(".docx") ? "DOCX" : "PDF"}, {formatSize(cv.size)}
+                Saved {cv.savedOn} · {cvBadge(cv.name)}, {formatSize(cv.size)}
               </p>
             </div>
           </div>
@@ -108,7 +109,7 @@ export function YourCv({
             )}
             {facts.status === "failed" && (
               <p className="text-[15px] leading-relaxed">
-                We couldn’t read this file. Save your CV as a PDF from Word or Google Docs, so its text can be selected, then replace it.
+                We couldn’t read this file. Save your CV as a PDF from Word or Google Docs, so its text can be selected, then replace it. {OR_WORD}
               </p>
             )}
             {facts.read && (
@@ -151,7 +152,7 @@ export function YourCv({
           type="file"
           hidden
           aria-label="Choose your CV"
-          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          accept={CV_ACCEPT}
           onChange={(e) => take(e.target.files?.[0])}
         />
       </div>

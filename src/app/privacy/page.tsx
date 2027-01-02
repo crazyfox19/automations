@@ -56,7 +56,7 @@ export default function PrivacyPage() {
             </Part>
             <Part title="Where it’s kept">
               <p>In our own database. CV files are in a private Cloudflare R2 store.</p>
-              <p>Our server also keeps a log of each search run, which can include your CV text. Logs are deleted after about 14 days.</p>
+              <p>Our server also keeps a log of each search run, which can include your CV and its text. Logs are deleted after about 14 days.</p>
             </Part>
             <Part title="Why we keep it">
               <p>
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
                 items={[
                   [
                     "An AI model, through OpenRouter.",
-                    "It gets your CV’s text and your chosen titles and places, to read your CV and score jobs. For a letter, it gets the CV text, the job ad and your name. For a CV check, it gets the CV text, your chosen titles and up to 10 job ads. If your CV shows your email, phone number or address, they are part of that text.",
+                    "It gets your CV’s text and your chosen titles and places, to read your CV and score jobs. When a CV is a picture, such as a photo, a screenshot or a PDF with no text in it, it gets the file itself, to read its text. For a letter, it gets the CV text, the job ad and your name. For a CV check, it gets the CV text, your chosen titles and up to 10 job ads. If your CV shows your email, phone number or address, they are part of that text.",
                   ],
                   ["Google.", "You sign in with it, and your match emails are sent through Gmail."],
                   [

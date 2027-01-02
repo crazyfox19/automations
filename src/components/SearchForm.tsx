@@ -9,9 +9,9 @@ import { Meter } from "@/components/Meter";
 import { useTimeLeft } from "@/components/useTimeLeft";
 import { BOARDS } from "@/components/landing/shared";
 import { CvLimitError, SignedOutError, checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
-import { JOB_TITLE_GROUPS, JOB_TITLES, type JobTitle } from "@/lib/job-titles";
+import { JOB_TITLE_GROUPS, JOB_TITLES, joinSpellings, type JobTitle } from "@/lib/job-titles";
 import type { Quota } from "@/lib/limits";
-import { CV_LIMIT_REACHED, MAX_LOCATIONS, MAX_ROLES, PLACE_NEEDED, type CvMime } from "@/lib/validation";
+import { CV_ACCEPT, CV_INVALID, CV_LIMIT_REACHED, MAX_LOCATIONS, MAX_ROLES, PLACE_NEEDED, cvBadge, type CvMime } from "@/lib/validation";
 
 type Stage = "idle" | "uploading" | "starting";
 type PickedPlace = { id: string; label: string };
@@ -77,14 +77,21 @@ const filterWords = (text: string) =>
     .split(/[^a-z0-9#+]+/)
     .filter(Boolean);
 
+/** What was typed, in each way it may be spelled in the list: "front-end" as frontend, and half-typed "front-e" as fronte. */
+const typedWords = (text: string) =>
+  [joinSpellings(text.toLowerCase()), text.replace(/[-\u2010-\u2013]/g, ""), text].map(filterWords);
+
+/** A title's words as they are, and with such spellings joined. */
+const listWords = (text: string) => [...filterWords(text), ...filterWords(joinSpellings(text.toLowerCase()))];
+
 /** Words of each job title's group, label and matching terms. A typed word must start one of them. */
 const TITLE_WORDS = new Map(
   JOB_TITLE_GROUPS.flatMap((g) =>
-    g.titles.map((t) => [t.label, filterWords(`${g.name} ${t.label} ${t.terms.join(" ")}`)] as const),
+    g.titles.map((t) => [t.label, listWords(`${g.name} ${t.label} ${t.terms.join(" ")}`)] as const),
   ),
 );
 /** Words of each job title's own name. A title that matches by name is listed before the others. */
-const NAME_WORDS = new Map(JOB_TITLES.map((t) => [t.label, filterWords(t.label)]));
+const NAME_WORDS = new Map(JOB_TITLES.map((t) => [t.label, listWords(t.label)]));
 
 /**
  * "Jobs you want": a box that opens a scrollable list of every job title, grouped, with a tick
@@ -113,8 +120,8 @@ function JobTitlePicker({
   const panel = useRef<HTMLDivElement>(null);
 
   const groups = useMemo(() => {
-    const typed = filterWords(filter);
-    const matches = (words: string[]) => typed.every((w) => words.some((word) => word.startsWith(w)));
+    const typed = typedWords(filter);
+    const matches = (words: string[]) => typed.some((way) => way.every((w) => words.some((word) => word.startsWith(w))));
     const byName = (t: JobTitle) => matches(NAME_WORDS.get(t.label)!);
     const byAny = (t: JobTitle) => matches(TITLE_WORDS.get(t.label)!);
     const grouped = (fits: (t: JobTitle) => boolean) =>
@@ -625,7 +632,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
           // 400: the stored file failed the server's check and was removed. 429: no more CVs today.
           if ((res.status === 400 || res.status === 429) && current()) {
             const data = await res.json().catch(() => ({}));
-            clearFile(data.error ?? "That file is not a valid PDF or DOCX of 5 MB or less.");
+            clearFile(data.error ?? CV_INVALID);
           }
         } catch {
           // The search reads the CV itself if this call never arrives.
@@ -742,10 +749,8 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
     }
   }
 
-  const fileExt = file
-    ? file.type === "application/pdf" ? "PDF" : "DOCX"
-    : saved?.name.toLowerCase().endsWith(".docx") ? "DOCX" : "PDF";
   const cvTitle = file?.file.name ?? saved?.name;
+  const fileExt = cvBadge(cvTitle ?? "");
 
   return (
     <div className="flex flex-col gap-5 rounded-[2.125rem] bg-white p-[clamp(1.25rem,3vw,2.375rem)] text-base leading-normal shadow-[0_30px_60px_-34px_rgb(11_31_58/0.3)]">
@@ -883,7 +888,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
                     {!file
                       ? saved
                         ? `Saved to your account on ${saved.savedOn}`
-                        : "Optional. PDF or DOCX, up to 5 MB."
+                        : "Optional. PDF, Word (DOCX), JPG or PNG, up to 5 MB."
                       : upload?.status === "uploading"
                         ? `${formatSize(file.file.size)} · uploading ${upload.progress}%`
                         : upload?.status === "failed"
@@ -901,7 +906,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
                 ref={fileInput}
                 id={ids.cv}
                 type="file"
-                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept={CV_ACCEPT}
                 className="sr-only"
                 onChange={(e) => takeFile(e.target.files?.[0])}
                 aria-invalid={fileError ? true : undefined}

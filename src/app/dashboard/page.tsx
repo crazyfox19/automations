@@ -29,10 +29,10 @@ export const metadata: Metadata = {
 
 /** Enough for months of searches; the newest ones matter. */
 const MAX_LISTED = 50;
-/** Runs take about 10 seconds; one still going after this has stopped (same as the results page). */
-const SEARCH_LIMIT_MS = 90_000;
-/** Reading a CV takes a few seconds; after this it didn't happen, and the next search reads it. */
-const READ_LIMIT_MS = 60_000;
+/** Runs take about 10 seconds, or up to a minute more when the CV is a picture; one still going after this has stopped (same as the results page). */
+const SEARCH_LIMIT_MS = 150_000;
+/** Reading a CV takes a few seconds, or up to a minute when it is a picture; after this it didn't happen, and the next search reads it. */
+const READ_LIMIT_MS = 120_000;
 
 const LEVELS: Record<string, string> = { entry: "Entry-level", mid: "Mid-level", senior: "Senior", lead: "Lead" };
 const countries = new Intl.DisplayNames("en", { type: "region" });

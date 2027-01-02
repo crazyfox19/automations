@@ -569,7 +569,7 @@
                 "conditions": [
                   {
                     "id": "479b024f-dcaf-465f-8390-df261f423950",
-                    "leftValue": "={{ ($('Read CV Now').isExecuted && $json.cv_status !== 'reading') || $runIndex >= 25 }}",
+                    "leftValue": "={{ ($('Read CV Now').isExecuted && $json.cv_status !== 'reading') || $runIndex >= 130 }}",
                     "rightValue": "",
                     "operator": {
                       "type": "boolean",
@@ -594,7 +594,7 @@
                 "conditions": [
                   {
                     "id": "4d41a71b-fa4b-45fd-997d-31a2abf4a7a9",
-                    "leftValue": "={{ $json.cv_status === 'reading' && Number($json.cv_age_s) < 90 }}",
+                    "leftValue": "={{ $json.cv_status === 'reading' && Number($json.cv_age_s) < 150 }}",
                     "rightValue": "",
                     "operator": {
                       "type": "boolean",

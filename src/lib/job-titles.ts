@@ -14,21 +14,27 @@ export function findJobTitle(label: string): JobTitle | null {
   return byLabel.get(label.trim().toLowerCase()) ?? null;
 }
 
-/**
- * Words of a job title in order, lower case, with common spellings joined (front-end → frontend,
- * Node.js → nodejs) and a trailing "s" dropped from longer words. The n8n workflows use the same rules.
- */
-export function titleWords(text: string): string[] {
-  const s = String(text || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
+/** Common spellings joined into one word: front-end and front end → frontend. Takes lower case. */
+export function joinSpellings(text: string) {
+  return text
     .replace(/front[\s-]*end/g, "frontend")
     .replace(/back[\s-]*end/g, "backend")
     .replace(/full[\s-]*stack/g, "fullstack")
     .replace(/dev[\s-]*ops/g, "devops")
     .replace(/\be[\s-]*learning\b/g, "elearning")
-    .replace(/pre[\s-]*sales/g, "presales")
+    .replace(/pre[\s-]*sales/g, "presales");
+}
+
+/**
+ * Words of a job title in order, lower case, with common spellings joined (front-end → frontend,
+ * Node.js → nodejs) and a trailing "s" dropped from longer words. The n8n workflows use the same rules.
+ */
+export function titleWords(text: string): string[] {
+  const plain = String(text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const s = joinSpellings(plain)
     .replace(/node\.?js/g, "nodejs")
     .replace(/\.net\b/g, " dotnet")
     .replace(/c#/g, "csharp")

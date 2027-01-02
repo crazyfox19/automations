@@ -4,14 +4,24 @@ import { findJobTitle } from "./job-titles";
 export const MAX_CV_BYTES = 5 * 1024 * 1024;
 
 /** The CV object key the upload step hands out (src/app/api/upload-url). */
-export const CV_KEY = /^cvs\/[0-9a-f-]{36}\.(pdf|docx)$/;
+export const CV_KEY = /^cvs\/[0-9a-f-]{36}\.(pdf|docx|jpg|png)$/;
 
 export const CV_TYPES = {
   "application/pdf": "pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "image/jpeg": "jpg",
+  "image/png": "png",
 } as const;
 
 export type CvMime = keyof typeof CV_TYPES;
+
+/** For the file picker. .doc is there so that picking one says what to do instead of being greyed out. */
+export const CV_ACCEPT = [".pdf,.docx,.jpg,.jpeg,.png,.doc,application/msword", ...Object.keys(CV_TYPES)].join(",");
+
+export const CV_INVALID = "That file is not a valid PDF, DOCX, JPG or PNG of 5 MB or less.";
+
+/** The end of every "We couldn't read your CV" message. */
+export const OR_WORD = "Or upload the Word version.";
 
 /** Shown by the form and the search route: without a CV, a place is the only way to know where someone can work. */
 export const SAVED_CV_GONE = "Your saved CV was deleted. Pick a file, or press Search jobs again to search without a CV.";
@@ -40,13 +50,15 @@ export const JOBS_PAGE = 40;
 export const JOBS_MAX = 1000;
 export const jobsLimitSchema = z.coerce.number().int().min(1).max(JOBS_MAX).catch(JOBS_PAGE);
 
-/** Detects PDF ("%PDF-") or DOCX (a ZIP: "PK\x03\x04") from a file's first bytes. */
+/** Detects PDF ("%PDF-"), DOCX (a ZIP: "PK\x03\x04"), JPG or PNG from a file's first 8 bytes. */
 export function sniffCvType(bytes: Uint8Array): CvMime | null {
+  const starts = (signature: number[]) => signature.every((b, i) => bytes[i] === b);
   const pdf = [0x25, 0x50, 0x44, 0x46, 0x2d];
   const zip = [0x50, 0x4b, 0x03, 0x04];
-  if (pdf.every((b, i) => bytes[i] === b)) return "application/pdf";
-  if (zip.every((b, i) => bytes[i] === b))
-    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (starts(pdf)) return "application/pdf";
+  if (starts(zip)) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
   return null;
 }
 
@@ -56,7 +68,15 @@ export function cvTypeFromName(fileName: string): CvMime | null {
   if (ext === "pdf") return "application/pdf";
   if (ext === "docx")
     return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "png") return "image/png";
   return null;
+}
+
+/** "PDF", "DOCX", "JPG" or "PNG", for the badge beside a file's name. */
+export function cvBadge(fileName: string) {
+  const type = cvTypeFromName(fileName);
+  return type ? CV_TYPES[type].toUpperCase() : "CV";
 }
 
 export const uploadUrlSchema = z.object({

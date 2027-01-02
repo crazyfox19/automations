@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     if (!(await mayUseCv(cvKey, account.id))) {
       return NextResponse.json({ error: CV_CHECK_ERRORS.missing, badCv: true }, { status: 400 });
     }
-    // The object must exist, be within the size limit, and really be a PDF or DOCX.
+    // The object must exist, be within the size limit, and really be a PDF, DOCX, JPG or PNG.
     const check = await checkUploadedCv(cvKey);
     if (check !== "ok") {
       return NextResponse.json({ error: CV_CHECK_ERRORS[check], badCv: true }, { status: 400 });

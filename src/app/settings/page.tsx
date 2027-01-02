@@ -178,8 +178,8 @@ async function Sections() {
           <Row name="From Google">Your name, email and photo</Row>
         </dl>
         <p className="mt-3 text-[15px] leading-relaxed">
-          Kept in our own database. CV files sit in a private Cloudflare store. Your CV text goes to an AI model only to
-          read it, score jobs, and write letters or check your CV when you ask. Nothing is sold or shared.
+          Kept in our own database. CV files sit in a private Cloudflare store. Your CV text, or the
+          file itself when it’s a picture, goes to an AI model only to read it, score jobs, and write letters or check your CV when you ask. Nothing is sold or shared.
         </p>
         <p className="mt-2 sm:mt-4">
           <Link href="/privacy" className={link}>

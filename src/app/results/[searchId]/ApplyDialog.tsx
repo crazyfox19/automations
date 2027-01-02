@@ -11,7 +11,7 @@ import { gmailComposeUrl, mailtoUrl } from "@/lib/apply-email";
 import type { CvState } from "@/lib/letters";
 import type { Quota } from "@/lib/limits";
 import { sourceName } from "@/lib/sources";
-import type { LetterKind } from "@/lib/validation";
+import { OR_WORD, type LetterKind } from "@/lib/validation";
 
 export type Job = {
   id: string;
@@ -362,7 +362,7 @@ function WritePanel({
         <p className="mt-3 text-[15px] leading-relaxed">
           {mine.cv === "deleted"
             ? "The CV from this search was deleted, so there’s nothing to write from. Start a new search to write applications."
-            : "We couldn’t read the CV from this search. Save it as a PDF from Word or Google Docs, so its text can be selected, then start a new search."}
+            : `We couldn’t read the CV from this search. Save it as a PDF from Word or Google Docs, so its text can be selected, then start a new search. ${OR_WORD}`}
         </p>
         <Link href={`/?from=${searchId}#search`} className={`mt-4 min-h-11 px-5 text-[15px] ${outline}`}>
           Start a new search
