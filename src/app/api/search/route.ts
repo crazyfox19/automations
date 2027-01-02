@@ -7,7 +7,7 @@ import { callN8n } from "@/lib/n8n";
 import { resolvePlaces } from "@/lib/places";
 import { presignDownload } from "@/lib/r2";
 import { getAccount, signInFirst } from "@/lib/session";
-import { CV_LIMIT_REACHED, PLACE_NEEDED, searchSchema } from "@/lib/validation";
+import { CV_LIMIT_REACHED, PLACE_NEEDED, SAVED_CV_GONE, searchSchema } from "@/lib/validation";
 
 // Step 2 of 2: check the uploaded CV, if there is one, save the search, hand off to n8n.
 export async function POST(request: Request) {
@@ -47,6 +47,8 @@ export async function POST(request: Request) {
     if (check !== "ok") {
       return NextResponse.json({ error: CV_CHECK_ERRORS[check], badCv: true }, { status: 400 });
     }
+  } else if (input.useSavedCv) {
+    return NextResponse.json({ error: SAVED_CV_GONE, badCv: true }, { status: 400 });
   } else if (places.length === 0) {
     return NextResponse.json({ error: PLACE_NEEDED }, { status: 400 });
   }

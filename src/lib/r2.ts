@@ -32,12 +32,15 @@ function r2(): S3Client {
 
 const bucket = () => env("R2_BUCKET");
 
+/** How long an upload link works. */
+export const UPLOAD_SECONDS = 300;
+
 /** Presigned PUT that only accepts this exact content type and size. */
 export async function presignUpload(key: string, contentType: string, size: number) {
   return getSignedUrl(
     r2(),
     new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType, ContentLength: size }),
-    { expiresIn: 300, signableHeaders: new Set(["content-type", "content-length"]) },
+    { expiresIn: UPLOAD_SECONDS, signableHeaders: new Set(["content-type", "content-length"]) },
   );
 }
 

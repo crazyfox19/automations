@@ -1,6 +1,6 @@
 import "server-only";
 import { db, lockUser, type Tx } from "./db";
-import { deleteObject } from "./r2";
+import { deleteObject, UPLOAD_SECONDS } from "./r2";
 
 export type SavedCv = { name: string; size: number; savedAt: Date };
 
@@ -83,7 +83,7 @@ export async function removeCvFiles(tx: Tx, userId: string) {
   const [user, searches, uploads] = await Promise.all([
     tx.user.findUnique({ where: { id: userId }, select: { cvKey: true } }),
     tx.search.findMany({ where: { userId, cvKey: { not: null } }, distinct: ["cvKey"], select: { cvKey: true } }),
-    tx.cvUpload.findMany({ where: { userId, removedAt: null }, select: { cvKey: true } }),
+    tx.cvUpload.findMany({ where: { userId, removedAt: null }, select: { cvKey: true, createdAt: true } }),
   ]);
   const own = [...new Set([user?.cvKey, ...searches.map((s) => s.cvKey), ...uploads.map((u) => u.cvKey)])].filter((k) => k != null);
   // Before sign-in existed, one file could be used for searches under two emails. The other person keeps theirs.
@@ -93,13 +93,22 @@ export async function removeCvFiles(tx: Tx, userId: string) {
   });
   const keys = own.filter((key) => !shared.some((s) => s.cvKey === key));
   await Promise.all(keys.map((key) => deleteObject(key)));
+  // An upload still on its way in another tab would arrive after this, with no row left to find it by.
+  const open = uploads.filter((u) => keys.includes(u.cvKey) && Date.now() - u.createdAt.getTime() < UPLOAD_SECONDS * 1000);
+  for (const { cvKey } of open) {
+    setTimeout(
+      () => deleteObject(cvKey).catch((error) => console.error("removing a late upload failed", error)),
+      (UPLOAD_SECONDS + 60) * 1000,
+    ).unref();
+  }
   await tx.cvProfile.deleteMany({ where: { cvKey: { in: keys } } });
   await tx.cvUpload.deleteMany({ where: { userId } });
 }
 
 /**
- * "Delete CV": every CV file of this person and what was read from them. Their searches stay, without a CV, and the daily email stops until they turn it back on. Files go first: if
- * storage fails, the database still lists them and the person can try again.
+ * "Delete CV": every CV file of this person and what was read from them. Their searches stay, without a CV, and
+ * the daily email stops until they turn it back on. Files go first: if storage fails, the database still lists
+ * them and the person can try again.
  */
 export async function deleteAllCvs(userId: string) {
   await db().$transaction(
@@ -107,7 +116,7 @@ export async function deleteAllCvs(userId: string) {
       await lockUser(tx, userId);
       await removeCvFiles(tx, userId);
       await tx.user.update({ where: { id: userId }, data: { cvKey: null, cvName: null, cvSize: null, cvSavedAt: null } });
-      await tx.search.updateMany({ where: { userId }, data: { cvKey: null, dailyEmails: false } });
+      await tx.search.updateMany({ where: { userId }, data: { cvKey: null, extraRoles: [], dailyEmails: false } });
     },
     { timeout: 30_000 },
   );

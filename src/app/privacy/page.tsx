@@ -72,7 +72,7 @@ export default function PrivacyPage() {
                   ["Google.", "You sign in with it, and your match emails are sent through Gmail."],
                   [
                     "Anyone you give a results link to.",
-                    "They see the jobs and scores on that page, but not your name, email, CV or letters.",
+                    "They see what you searched for, the jobs, and each score with its reason. A reason, or a title picked from your CV, can show something about your experience. They don’t see your name, email, CV or letters.",
                   ],
                 ]}
               />

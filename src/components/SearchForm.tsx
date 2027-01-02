@@ -674,6 +674,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
         body: JSON.stringify({
           name,
           // Without a key the server uses the saved CV.
+          useSavedCv: !file && saved !== null,
           ...(file && { cvKey, cvName: file.file.name, saveCv }),
           roles,
           places: places.map((p) => p.id),

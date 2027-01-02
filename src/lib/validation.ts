@@ -14,6 +14,8 @@ export const CV_TYPES = {
 export type CvMime = keyof typeof CV_TYPES;
 
 /** Shown by the form and the search route: without a CV, a place is the only way to know where someone can work. */
+export const SAVED_CV_GONE = "Your saved CV was deleted. Pick a file, or press Search jobs again to search without a CV.";
+
 export const PLACE_NEEDED = "Add at least one place, so we know where you can work.";
 
 export const MAX_ROLES = 8;
@@ -70,6 +72,8 @@ export const searchSchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(120),
   // A newly uploaded CV. Left out to use the one saved on the account, whose key only the server knows, or none.
   cvKey: z.string().regex(CV_KEY, "Upload your CV again").optional(),
+  // The form showed a saved CV. If it has been deleted since, the person is asked first.
+  useSavedCv: z.boolean().optional(),
   cvName: cvNameSchema.optional(),
   /** "Save this CV to my account": only for a newly uploaded CV. */
   saveCv: z.boolean().default(false),
