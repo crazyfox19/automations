@@ -15,7 +15,14 @@
         "httpMethod": "POST",
         "path": "cv-read",
         "responseMode": "onReceived",
-        "options": {}
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "AdX5LmdEb1VAzDhH",
+          "name": "Job Search webhooks (X-Webhook-Secret)"
+        }
       }
     },
     {
