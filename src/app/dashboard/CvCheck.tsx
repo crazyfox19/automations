@@ -91,7 +91,8 @@ export function CvCheck({ result, checking, ready, fromSearch, quota }: Check) {
           onClick={check}
           className={`${outlineButton} mt-3 min-h-11 ${running ? "aria-disabled:cursor-wait" : "aria-disabled:cursor-not-allowed"} aria-disabled:opacity-70`}
         >
-          {running ? "Checking your CV…" : "Check my CV"}
+          {running ? "Checking your CV…" : result ? "Check again" : "Check my CV"}
+          {!running && result && <span className="sr-only">: my CV</span>}
         </button>
       )}
       {used && <Used quota={quota} onReset={refresh} />}
