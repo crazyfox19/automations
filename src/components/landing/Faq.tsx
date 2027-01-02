@@ -7,7 +7,11 @@ const QUESTIONS = [
   },
   {
     q: "How is a job scored?",
-    a: "An AI model reads your CV and each listing, then scores the fit out of 100 on skills, seniority and field. 85 or more is a strong fit, 70 to 84 a reasonable one and 50 to 69 a partial one; lower scores are not shown. Jobs two or more levels from your CV, such as senior roles for a graduate, are left out before scoring. Every score comes with a one-line reason.",
+    a: "An AI model reads your CV and each listing, then scores the fit out of 100 on skills, seniority and field. 85 or more is a strong fit, 70 to 84 a reasonable one and 50 to 69 a partial one; lower scores are not shown. Jobs two or more levels from your CV, such as senior roles for a graduate, are left out before scoring. Every score comes with a one-line reason. Without a CV, jobs are scored on your job titles and places only.",
+  },
+  {
+    q: "Do I need a CV?",
+    a: "No. Without one, we match on your job titles and places. Add one for closer matches and to have applications written.",
   },
   {
     q: "Will it apply to jobs without asking me?",
@@ -19,11 +23,11 @@ const QUESTIONS = [
   },
   {
     q: "How often does it search?",
-    a: "Once as soon as you press Search, then every morning at 7:00 Lagos time. Each run looks at roles posted in the last 30 days. To stop the morning runs, use the link at the bottom of any match email.",
+    a: "Once as soon as you press Search, then every morning at 7:00 Lagos time. Each run looks at roles posted in the last 30 days. To stop the morning runs, turn off Daily matches in Settings, or use the link at the bottom of any match email.",
   },
   {
     q: "Which roles and countries does it cover?",
-    a: "Choose up to 8 of 101 job titles, from software and data to AI training, support, marketing and writing. Leave the place at anywhere in the world to see remote roles open to you and on-site roles in the country on your CV, or add the countries and cities you want.",
+    a: "Choose up to 8 of 101 job titles, from software and data to AI training, support, marketing and writing. Leave the place at anywhere in the world to see remote roles open to you and on-site roles in the country on your CV, or add the countries and cities you want. Without a CV, add at least one place.",
   },
   {
     q: "Can I change my roles or send a new CV?",

@@ -20,6 +20,7 @@ export async function deleteAccount(userId: string) {
       await tx.application.deleteMany({ where: { job: { search: { userId } } } });
       await tx.job.deleteMany({ where: { search: { userId } } });
       await tx.search.deleteMany({ where: { userId } });
+      await tx.cvUpload.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.account.deleteMany({ where: { userId } });
       await tx.user.deleteMany({ where: { id: userId } });

@@ -93,7 +93,7 @@ export async function removeCvFiles(tx: Tx, userId: string) {
   });
   const keys = own.filter((key) => !shared.some((s) => s.cvKey === key));
   await Promise.all(keys.map((key) => deleteObject(key)));
-  // An upload still on its way in another tab would arrive after this, with no row left to find it by.
+  // An upload still on its way in another tab would arrive after this, and nothing would remove it.
   const open = uploads.filter((u) => keys.includes(u.cvKey) && Date.now() - u.createdAt.getTime() < UPLOAD_SECONDS * 1000);
   for (const { cvKey } of open) {
     setTimeout(
@@ -102,7 +102,8 @@ export async function removeCvFiles(tx: Tx, userId: string) {
     ).unref();
   }
   await tx.cvProfile.deleteMany({ where: { cvKey: { in: keys } } });
-  await tx.cvUpload.deleteMany({ where: { userId } });
+  // The rows stay, so the day's count does too. They go with the account.
+  await tx.cvUpload.updateMany({ where: { userId, removedAt: null }, data: { removedAt: new Date() } });
 }
 
 /**

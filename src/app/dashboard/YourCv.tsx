@@ -18,11 +18,14 @@ const MAX_POLLS = 35;
 export function YourCv({
   cv,
   canDelete,
+  newestHasNoPlace,
   facts,
 }: {
   cv: { name: string; size: number; savedOn: string; savedAt: string } | null;
   /** There is a CV saved, on one of their searches, or only uploaded. */
   canDelete: boolean;
+  /** The search the 7:00 email runs was made for anywhere in the world. */
+  newestHasNoPlace: boolean;
   facts: CvFacts;
 }) {
   const router = useRouter();
@@ -154,12 +157,21 @@ export function YourCv({
       <p className="mt-4 text-sm leading-relaxed text-steel-deep sm:mt-5">
         {cv && "Every search and letter uses this CV. "}It’s kept in a private store. Delete it any time.
       </p>
-      {asking && <ConfirmDelete saved={cv !== null} onClose={() => setAsking(false)} onDeleted={() => router.refresh()} />}
+      {asking && (
+        <ConfirmDelete
+          saved={cv !== null}
+          noPlace={newestHasNoPlace}
+          onClose={() => setAsking(false)}
+          onDeleted={() => router.refresh()}
+        />
+      )}
     </section>
   );
 }
 
-function ConfirmDelete({ saved, onClose, onDeleted }: { saved: boolean; onClose: () => void; onDeleted: () => void }) {
+type ConfirmProps = { saved: boolean; noPlace: boolean; onClose: () => void; onDeleted: () => void };
+
+function ConfirmDelete({ saved, noPlace, onClose, onDeleted }: ConfirmProps) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const remove = async () => {
     setState("busy");
@@ -182,6 +194,12 @@ function ConfirmDelete({ saved, onClose, onDeleted }: { saved: boolean; onClose:
           {saved ? "The file and what we read from it are removed." : "The files and what we read from them are removed."} Past
           results stay. Your 7:00 email stops until you turn it back on.
         </p>
+        {noPlace && (
+          <p className="mt-3 text-[15px] leading-relaxed">
+            Without a CV or a place, your 7:00 email can only find remote jobs open worldwide. Run a new search with a
+            place to change that.
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button
             type="button"

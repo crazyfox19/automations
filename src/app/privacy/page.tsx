@@ -88,7 +88,7 @@ export default function PrivacyPage() {
                       <Link href="/dashboard" className={textLink}>
                         dashboard
                       </Link>
-                      .
+                      . We keep a note of when each one was added, to count your 10 a day, until you delete your account.
                     </>,
                   ],
                   [

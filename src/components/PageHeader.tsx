@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { HeaderAccount, HeaderAccountLoading } from "@/components/HeaderAccount";
 import { focusOnDark } from "@/components/landing/shared";
 
 /** The navy band at the top of the dashboard and results pages: wordmark, New search, account, then the title. */
-export function PageHeader({ title, intro }: { title: string; intro: string }) {
+export function PageHeader({ title, intro }: { title: string; intro: ReactNode }) {
   return (
     <header className="bg-navy text-white">
       <nav aria-label="Main" className="relative mx-auto flex max-w-[90rem] items-center justify-between px-4 pt-3.5 sm:px-8 sm:pt-5">

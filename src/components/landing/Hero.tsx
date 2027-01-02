@@ -68,9 +68,9 @@ export function Hero() {
             </span>
           </h1>
           <p className="rise-in mt-6 max-w-[29.5rem] text-base leading-relaxed text-glacier [--rise-delay:200ms] sm:text-[17px] lg:mt-7">
-            Upload your CV and pick your tech roles. Every morning at 7:00 we send matching jobs
-            from anywhere in the world, scored out of 100, with an application written from
-            your CV when you ask.
+            Pick your tech roles and add your CV if you like. Every morning at 7:00 we send matching
+            jobs from anywhere in the world, scored out of 100. With a CV, we write your application
+            when you ask.
           </p>
           <div className="rise-in mt-6 flex flex-col gap-5 [--rise-delay:300ms] sm:flex-row sm:items-center sm:gap-6 lg:mt-7">
             <a

@@ -133,6 +133,7 @@ async function Dashboard() {
           <YourCv
             cv={cv && { name: cv.name, size: cv.size, savedOn: shortDate(cv.savedAt), savedAt: cv.savedAt.toISOString() }}
             canDelete={anyCv}
+            newestHasNoPlace={newest !== null && newest.locations.length === 0}
             facts={facts}
           />
         </div>
