@@ -33,6 +33,32 @@
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Settings: marks the section link last pressed, or Account before any is. */
+.settings:not(:has(section:target)) .settings-nav [href="#account"],
+.settings:has(#account:target) .settings-nav [href="#account"],
+.settings:has(#devices:target) .settings-nav [href="#devices"],
+.settings:has(#emails:target) .settings-nav [href="#emails"],
+.settings:has(#data:target) .settings-nav [href="#data"] {
+  background: var(--color-navy);
+  color: #fff;
+}
+@media (min-width: 64rem) {
+  .settings:not(:has(section:target)) .settings-nav [href="#account"],
+  .settings:has(#account:target) .settings-nav [href="#account"],
+  .settings:has(#devices:target) .settings-nav [href="#devices"],
+  .settings:has(#emails:target) .settings-nav [href="#emails"],
+  .settings:has(#data:target) .settings-nav [href="#data"] {
+    background: #fff;
+    color: var(--color-ink);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Paper grain and fibres, drawn once as SVG noise and tiled over every surface. */
 :root {
   --paper-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .5  0 0 0 0 .58  0 0 0 .32 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");

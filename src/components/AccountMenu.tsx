@@ -3,11 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { focusOnDark } from "@/components/landing/shared";
-
-function initials(name: string) {
-  const words = name.trim().split(/\s+/);
-  return [words[0], words.length > 1 ? words.at(-1) : ""].map((w) => [...(w ?? "")][0] ?? "").join("").toUpperCase();
-}
+import { initials } from "@/lib/initials";
 
 /** The signed-in person's button in the header, and its menu. Escape or a click elsewhere closes it. */
 export function AccountMenu({ name, email }: { name: string; email: string }) {
@@ -105,6 +101,10 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         <Link href="/dashboard" onClick={() => setOpen(false)} className={item}>
           <span className="block font-semibold">Dashboard</span>
           <span className="block text-sm font-normal text-steel-deep">Past searches and your CV</span>
+        </Link>
+        <Link href="/settings" onClick={() => setOpen(false)} className={item}>
+          <span className="block font-semibold">Settings</span>
+          <span className="block text-sm font-normal text-steel-deep">Account, devices, emails and your data</span>
         </Link>
         <button type="button" onClick={leave} disabled={signOut === "busy"} className={`${item} disabled:cursor-wait`}>
           Sign out

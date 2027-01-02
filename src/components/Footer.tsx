@@ -34,7 +34,11 @@ export function Footer() {
           ))}
         </nav>
         <p className="text-steel lg:text-right">
-          © 2026 · Privacy · Place names from{" "}
+          © 2026 ·{" "}
+          <Link href="/privacy" className={`-my-2 rounded py-2 text-white underline-offset-4 hover:underline ${focusOnDark}`}>
+            Privacy
+          </Link>{" "}
+          · Place names from{" "}
           <a
             href="https://www.geonames.org/"
             className={`rounded underline-offset-4 hover:text-white hover:underline ${focusOnDark}`}

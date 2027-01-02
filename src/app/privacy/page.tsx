@@ -1,0 +1,124 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Footer } from "@/components/Footer";
+import { PageHeader } from "@/components/PageHeader";
+import { CONTACT_EMAIL } from "@/lib/contact";
+
+export const metadata: Metadata = {
+  title: "Privacy · Job Search",
+  description: "What Job Search keeps about you, where, why, and how to remove it.",
+};
+
+const textLink =
+  "rounded font-semibold text-navy underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-navy";
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-steel bg-white p-5 shadow-soft sm:p-7">
+      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      <div className="mt-3 flex flex-col gap-3 leading-relaxed [overflow-wrap:anywhere]">{children}</div>
+    </section>
+  );
+}
+
+function List({ items }: { items: [what: string, more: ReactNode][] }) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {items.map(([what, more]) => (
+        <li key={what}>
+          <strong className="font-semibold">{what}</strong> {more}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function PrivacyPage() {
+  return (
+    <>
+      <PageHeader title="Privacy" intro="What Job Search keeps about you, where, why, and how to remove it." />
+      <main className="flex-1 bg-glacier">
+        <div className="mx-auto max-w-[90rem] px-4 pt-6 pb-16 sm:px-8 sm:pt-12 sm:pb-24">
+          <div className="flex max-w-[46rem] flex-col gap-4 sm:gap-6">
+            <Part title="What we keep">
+              <List
+                items={[
+                  ["From Google:", "your name, email address and photo. We never see your Google password."],
+                  ["Your CVs:", "the file, its text, and what we read from it: your level, years of work, country and job titles that fit."],
+                  ["Your searches and results:", "the job titles and places you chose, the jobs we found and how each one scored."],
+                  ["Your letters:", "the application emails and cover letters you asked for."],
+                  ["Your sign-ins:", "when each device signed in, its browser and its internet address."],
+                ]}
+              />
+            </Part>
+            <Part title="Where it’s kept">
+              <p>In our own database. CV files are in a private Cloudflare R2 store.</p>
+              <p>Our server also keeps a log of each search run, which can include your CV text. Logs are deleted after about 14 days.</p>
+            </Part>
+            <Part title="Why we keep it">
+              <p>
+                To match jobs to you, to write letters when you ask, and to send your 7:00 email. There are no ads and no
+                tracking.
+              </p>
+            </Part>
+            <Part title="Who else gets it">
+              <List
+                items={[
+                  [
+                    "An AI model, through OpenRouter.",
+                    "It gets your CV’s text and your chosen titles and places, to read your CV and score jobs. For a letter, it gets the CV text, the job ad and your name. If your CV shows your email, phone number or address, they are part of that text.",
+                  ],
+                  ["Google.", "You sign in with it, and your match emails are sent through Gmail."],
+                  [
+                    "Anyone you give a results link to.",
+                    "They see the jobs and scores on that page, but not your name, email, CV or letters.",
+                  ],
+                ]}
+              />
+              <p>Nothing is sold, and it’s shared with no one else. Nothing goes to an employer unless you send it.</p>
+            </Part>
+            <Part title="How to remove it">
+              <List
+                items={[
+                  [
+                    "Your CVs:",
+                    <>
+                      press Delete under Your CV on your{" "}
+                      <Link href="/dashboard" className={textLink}>
+                        dashboard
+                      </Link>
+                      .
+                    </>,
+                  ],
+                  [
+                    "Everything:",
+                    <>
+                      press Delete my account in{" "}
+                      <Link href="/settings#data" className={textLink}>
+                        Settings
+                      </Link>
+                      .
+                    </>,
+                  ],
+                  [
+                    "Or ask us:",
+                    <>
+                      email{" "}
+                      <a href={`mailto:${CONTACT_EMAIL}`} className={textLink}>
+                        {CONTACT_EMAIL}
+                      </a>
+                      .
+                    </>,
+                  ],
+                ]}
+              />
+            </Part>
+            <p className="text-sm text-steel-deep">Last changed 2 January 2027.</p>
+          </div>
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

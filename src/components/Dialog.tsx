@@ -9,12 +9,14 @@ import { useEffect, useRef, type ReactNode } from "react";
  */
 export function Dialog({
   labelledBy,
+  describedBy,
   onClose,
   className,
   sheet = false,
   children,
 }: {
   labelledBy: string;
+  describedBy?: string;
   onClose: () => void;
   className: string;
   sheet?: boolean;
@@ -41,6 +43,7 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
