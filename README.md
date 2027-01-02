@@ -1,6 +1,6 @@
 # Job Search
 
-A landing page that takes a CV and role preferences, stores the CV in Cloudflare R2, saves the search in Postgres and hands it to n8n. n8n reads the CV, picks jobs that fit its level and the chosen places from eight job boards, scores them with an AI model and writes them back to Postgres, usually within 10 seconds. `/results/[searchId]` shows the jobs scoring 50 or more.
+A landing page that takes role preferences and, if the person wants, a CV, stores the CV in Cloudflare R2, saves the search in Postgres and hands it to n8n. n8n reads the CV, picks jobs that fit its level and the chosen places from eight job boards, scores them with an AI model and writes them back to Postgres, usually within 10 seconds. `/results/[searchId]` shows the jobs scoring 50 or more.
 
 Stack: Next.js 16 (App Router), Tailwind 4, Prisma 7 with `@prisma/adapter-pg`, Better Auth, AWS SDK v3 against R2, zod.
 
@@ -33,15 +33,17 @@ npm run dev                 # http://localhost:3000
 1. As soon as a CV is picked, the browser checks the file (PDF or DOCX, 5 MB at most, real magic bytes), asks `POST /api/upload-url` for a presigned PUT URL and uploads the CV straight to R2, so the file never passes through the app server.
 2. Once uploaded, `POST /api/cv-read` checks the object in R2 (size, type, first bytes) and asks n8n to read it. n8n stores the text, level, years, country and up to 3 fitting job titles in `cv_profiles`, so the search doesn't wait for it later.
 3. Job titles are chosen from the list in `src/lib/job-titles.json` (101 titles in 17 groups); the server accepts no others.
-4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days.
+4. `POST /api/search` checks the CV again, inserts a `searches` row and POSTs `{searchId, cvUrl, email, roles, locations, places, remoteOnly, name}` to n8n. `cvUrl` is a presigned GET valid for 7 days; without a CV it is left out, a place is required, and jobs are matched on titles and places only.
 5. The browser goes to `/results/<searchId>`, which polls `GET /api/searches/<searchId>/jobs?limit=40` every second while the search runs and every 15 seconds after. It returns the jobs scoring 50 or more and their `total`, those for the titles the person chose first, then those for the titles n8n added from the CV (under "Other titles that fit your CV"), highest score first in each; "Show more" raises the limit by 40, up to 1,000. The match email uses the same order.
 6. **Apply** opens a job's popup (`GET /api/jobs/<jobId>`): why it fits, the first lines of the ad and how to apply. The search's owner can have an application email or a cover letter written from the search's CV (`POST /api/letters`, through OpenRouter, `src/lib/letter-writer.ts`). An email opens in Gmail or another email app (`src/lib/apply-email.ts`); a cover letter is copied, or saved as a PDF from the browser's print view. Links can't attach files, so the person attaches their CV and sends it from their own mailbox. Nothing is ever sent for them.
 
 ## Accounts and limits
 
 - Sign-in is Google only, through Better Auth (`src/lib/auth.ts`). Searches made before sign-in existed attach to the account with the same verified email. Uploading, CV reading, searching, the dashboard and letters need a session; places, results pages and `/stop/<searchId>` are public. What was written from a CV is only ever returned to the search's owner.
-- Each person has 5 searches and 5 letters a day, midnight to midnight in Lagos (`src/lib/limits.ts`). Ones that failed don't count. `OWNER_EMAILS` has no limits.
-- `/dashboard` lists the person's searches, the daily email switch, the saved CV and what's left today. **Delete CV** removes every CV file of the person from R2 and its `cv_profiles` row, and turns the daily email off until the next search.
+- Each person has 5 searches and 5 letters a day, midnight to midnight in Lagos (`src/lib/limits.ts`). Ones that failed don't count. At most 10 CVs a day are read per person: each upload has a `cv_uploads` row, counted when it is first handed over. `OWNER_EMAILS` has no limits.
+- `/dashboard` lists the person's searches, the daily email switch, the saved CV and what's left today. **Delete CV** removes every CV file of the person from R2, its `cv_profiles` row and the `cv_uploads` rows, empties `cv_key` on their searches and turns the daily email off. It can be turned back on.
+- `/settings` shows the account, signed-in devices (Better Auth sessions), the same daily switch and what is kept. **Delete my account** (`DELETE /api/account`, `src/lib/account-delete.ts`) removes the R2 files first, then every row in one transaction; if storage fails, nothing in the database changes.
+- `/privacy` says what is kept, where and why. Keep it true when something changes. Its contact address is in `src/lib/contact.ts`.
 
 ## R2 bucket CORS
 
@@ -67,8 +69,9 @@ Tables and columns are snake_case and are shared with n8n, so keep them in step 
 - `jobs`: id, search_id → searches, title, company, location, score, reason, url (unique per search), source, apply_email, description (the ad as plain text), from_cv (found for a title added from the CV, not one the person chose), posted_at, status (new; applied is left from an older flow), created_at, updated_at. Jobs scoring under 50 are kept but not shown or emailed.
 - `letters`: id, user_id → users, job_id → jobs, kind (email or letter), subject, body (empty while it is being written), created_at
 - `cv_profiles`: cv_key, status (reading, ready or failed), cv_text, level, years, country, roles[], written by n8n
+- `cv_uploads`: id, user_id → users, cv_key, created_at, read_at (when it used one of the day's CVs), removed_at
 - `job_pool`: jobs collected from the job boards every 3 hours by n8n, searched by title words
-- `applications`: id, job_id → jobs, status (drafted; approved and sent are left from an older flow), to_email, subject, body, sent_at, created_at, updated_at. n8n writes one for each new job scored 50 or more whose ad gives an email address (up to 10 a run).
+- `applications`: id, job_id → jobs, status (drafted; approved and sent are left from an older flow), to_email, subject, body, sent_at, created_at, updated_at. Nothing writes to it now; older rows stay until their search is deleted.
 
 To deploy the schema to a hosted database, run `npm run db:deploy` with `DATABASE_URL` pointing at it. Only migrations are applied; no data is changed.
 
@@ -90,4 +93,4 @@ Three workflows run on the self-hosted n8n (Coolify). Copies are in `n8n/` (the 
 | **Job Search: Read CV** | `job-search-read-cv-workflow.json` | Webhook `cv-read` (and called by the main workflow when needed): reads the CV text from R2 and stores its profile in `cv_profiles`. |
 | **Job Search: Job Pool** | `job-search-job-pool-workflow.json` | Every 3 hours: fills `job_pool` from We Work Remotely, RemoteOK, Arbeitnow, Remotive, Jobicy, Working Nomads and, once a day, JSearch. |
 
-Credentials on the Coolify n8n: **Job Search Postgres (Coolify)**, **OPENROUTER_API_KEY** (scoring, CV reading and drafting go through OpenRouter), **Cloudflare R2 (read-only)**, **RapidAPI (JSearch)** (Header Auth, `X-RapidAPI-Key`) and **Gmail SMTP (Job Search sender)**. Until the main workflow is published, new searches are saved but marked failed.
+Credentials on the Coolify n8n: **Job Search Postgres (Coolify)**, **OPENROUTER_API_KEY** (scoring and CV reading go through OpenRouter), **Cloudflare R2 (read-only)**, **Job Search webhooks (X-Webhook-Secret)** (Header Auth, both webhooks), **RapidAPI (JSearch)** (Header Auth, `X-RapidAPI-Key`) and **Gmail SMTP (Job Search sender)**. Until the main workflow is published, new searches are saved but marked failed.
