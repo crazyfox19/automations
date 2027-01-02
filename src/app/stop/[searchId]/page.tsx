@@ -30,7 +30,7 @@ export default function StopPage({ params }: PageProps<"/stop/[searchId]">) {
         <div className="mx-auto max-w-6xl px-5 pt-6 pb-12 sm:px-8 sm:pb-16">
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Daily emails</h1>
           <p className="mt-3 max-w-xl text-lg text-glacier">
-            Choose whether your newest search runs each morning at 7:00 Lagos time and emails you new matches.
+            Choose whether your newest search runs each morning at 7:00 Lagos time, for 30 days, and emails you new matches.
           </p>
         </div>
       </header>

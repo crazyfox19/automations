@@ -5,6 +5,7 @@ import { Announcer } from "@/components/Announcer";
 import { Footer } from "@/components/Footer";
 import { PageHeader } from "@/components/PageHeader";
 import { hasAnyCv, savedCv } from "@/lib/account-cv";
+import { dailyEnd } from "@/lib/daily-end";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { letterQuota, searchQuota } from "@/lib/limits";
@@ -120,7 +121,7 @@ async function Dashboard() {
 
   return (
     <Announcer>
-      <DailyState on={newest?.dailyEmails ?? false} searchId={newest?.id}>
+      <DailyState on={newest?.dailyEmails ?? false} end={newest && dailyEnd(newest.createdAt)} searchId={newest?.id}>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_27.5rem] lg:items-start lg:gap-8">
           <div className="contents lg:flex lg:flex-col lg:gap-5">
             <div className="order-4 lg:order-none">
@@ -128,7 +129,7 @@ async function Dashboard() {
             </div>
             {newest && (
               <div className="order-3 lg:order-none">
-                <DailyEmail email={account.email} />
+                <DailyEmail email={account.email} searchId={newest.id} />
               </div>
             )}
           </div>

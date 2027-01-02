@@ -23,7 +23,7 @@ const QUESTIONS = [
   },
   {
     q: "How often does it search?",
-    a: "Once as soon as you press Search, then every morning at 7:00 Lagos time. Each run looks at roles posted in the last 30 days. To stop the morning runs, turn off Daily matches in Settings, or use the link at the bottom of any match email.",
+    a: "Once as soon as you press Search, then every morning at 7:00 Lagos time for 30 days. Search again to restart the 30 days. Each run looks at roles posted in the last 30 days. To stop the morning runs, turn off Daily matches in Settings, or use the link at the bottom of any match email.",
   },
   {
     q: "Which roles and countries does it cover?",

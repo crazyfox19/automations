@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { DailyEnd } from "@/lib/daily-end";
 
 type State =
   | { kind: "loading" }
   | { kind: "notFound" }
   | { kind: "loadError" }
-  | { kind: "ready"; on: boolean; busy: boolean; failed: boolean; saved: boolean };
+  | { kind: "ready"; on: boolean; end: DailyEnd | null; busy: boolean; failed: boolean; saved: boolean };
+
+const isEnd = (end: Partial<DailyEnd>): end is DailyEnd => end.date !== undefined;
 
 const card = "rounded-2xl border border-steel bg-white p-8 shadow-soft sm:p-10";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy";
@@ -26,8 +29,8 @@ export function DailyEmails({ searchId }: { searchId: string }) {
         if (!live) return;
         if (res.status === 404) return setState({ kind: "notFound" });
         if (!res.ok) throw new Error(String(res.status));
-        const { on } = (await res.json()) as { on: boolean };
-        if (live) setState({ kind: "ready", on, busy: false, failed: false, saved: false });
+        const { on, ...end } = (await res.json()) as { on: boolean } & Partial<DailyEnd>;
+        if (live) setState({ kind: "ready", on, end: isEnd(end) ? end : null, busy: false, failed: false, saved: false });
       })
       .catch(() => live && setState({ kind: "loadError" }));
     return () => {
@@ -43,8 +46,10 @@ export function DailyEmails({ searchId }: { searchId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ on }),
       });
-      if (!res.ok) throw new Error(String(res.status));
-      setState({ kind: "ready", on, busy: false, failed: false, saved: true });
+      // 409: the 30 days ran out while this page was open. The answer has the date.
+      if (!res.ok && res.status !== 409) throw new Error(String(res.status));
+      const end = (await res.json()) as Partial<DailyEnd>;
+      setState({ kind: "ready", on, end: isEnd(end) ? end : null, busy: false, failed: false, saved: res.ok });
     } catch {
       setState((s) => (s.kind === "ready" ? { ...s, busy: false, failed: true } : s));
     }
@@ -73,14 +78,33 @@ export function DailyEmails({ searchId }: { searchId: string }) {
     );
   }
 
-  const { on, busy, failed, saved } = state;
+  const { on, end, busy, failed, saved } = state;
+  if (end?.ended) {
+    return (
+      <div className={card}>
+        <h2 className="text-2xl font-semibold text-navy">Daily emails have ended</h2>
+        <p role="status" className="mt-3 max-w-xl leading-relaxed text-ink">
+          Emails ended {end.date}, 30 days after your newest search. Your results page stays as it is. Search again to
+          restart them.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link href="/#search" className={primary}>
+            Search again
+          </Link>
+          <Link href={resultsHref} className={secondary}>
+            See your results
+          </Link>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={card}>
       <h2 className="text-2xl font-semibold text-navy">{on ? "Stop daily emails?" : "Daily emails are off"}</h2>
       <p className="mt-3 max-w-xl leading-relaxed text-ink">
         {on
-          ? "Your search stops running each morning, and you stop getting match emails. Your results page stays as it is."
-          : "Your search no longer runs each morning, and no match emails are sent. Your results page stays as it is. Running a new search turns them back on."}
+          ? `${end ? `They end on ${end.date}. ` : ""}If you stop them now, your search no longer runs each morning. Your results page stays as it is.`
+          : "Your search no longer runs each morning, and no match emails are sent. Your results page stays as it is. Running a new search turns them back on, for 30 days."}
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         {on ? (

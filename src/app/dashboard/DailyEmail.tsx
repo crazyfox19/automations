@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { Switch } from "@/components/Switch";
 import { DAILY_FAILED } from "@/components/useDailyEmails";
 import { useDaily } from "./DailyState";
-import { card } from "./styles";
+import { card, focusRing } from "./styles";
 
-export function DailyEmail({ email }: { email: string }) {
-  const { on, state: latest, from, press } = useDaily();
+export function DailyEmail({ email, searchId }: { email: string; searchId: string }) {
+  const { on, end, state: latest, from, press } = useDaily();
   // Presses on the search's row are answered there.
   const state = from === "card" ? latest : "idle";
   return (
@@ -19,11 +20,28 @@ export function DailyEmail({ email }: { email: string }) {
           <span aria-live="polite" className="text-sm text-steel-deep">
             {state === "saved" ? "Saved" : ""}
           </span>
-          <Switch on={on} onClick={() => press("card")} busy={latest === "busy"} labelledBy="daily-heading" describedBy="daily-about" />
+          <Switch
+            on={on && !end?.ended}
+            locked={end?.ended}
+            onClick={() => press("card")}
+            busy={latest === "busy"}
+            labelledBy="daily-heading"
+            describedBy="daily-about"
+          />
         </div>
       </div>
       <p id="daily-about" className="mt-2 text-[15px] leading-relaxed [overflow-wrap:anywhere] sm:mt-3">
-        Every morning at 7:00, new matches for your newest search go to {email}.
+        {end?.ended ? (
+          <>
+            Emails ended {end.date}, 30 days after your newest search.{" "}
+            <Link href={`/?from=${searchId}#search`} className={`rounded font-semibold text-navy underline underline-offset-4 ${focusRing}`}>
+              Search again
+            </Link>{" "}
+            to restart them.
+          </>
+        ) : (
+          `Every morning at 7:00 until ${end?.date}, new matches for your newest search go to ${email}.`
+        )}
       </p>
       {state === "failed" && (
         <p role="alert" className="mt-2 text-sm font-medium text-danger">

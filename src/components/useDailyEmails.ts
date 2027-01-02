@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 
 export const DAILY_FAILED = "That didn’t save. Check your connection and try again.";
 
-/** What a press led to. "newer": the search sent is no longer the newest. "gone": signed out since the page opened. */
-export type Turned = "saved" | "failed" | "newer" | "gone" | "busy";
+/** What a press led to. "newer": the search sent is no longer the newest. "ended": its 30 days are over. "gone": signed out since the page opened. */
+export type Turned = "saved" | "failed" | "newer" | "ended" | "gone" | "busy";
 
 /**
  * The daily email setting, for the switch on the dashboard and in Settings and the button on the newest search's row.
@@ -45,12 +45,13 @@ export function useDailyEmails(initial: boolean, searchId?: string) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ on: next, searchId: forSearch }),
       });
-      // The session ended, or a newer search was made, since this page opened: the new page data shows it.
+      // The session ended, a newer search was made or the 30 days ran out, since this page opened: the new page data shows it.
       if (res.status === 401 || res.status === 409) {
         setOn(!next);
         setState("idle");
         router.refresh();
-        return res.status === 401 ? "gone" : "newer";
+        if (res.status === 401) return "gone";
+        return (await res.json().catch(() => null))?.ended ? "ended" : "newer";
       }
       if (!res.ok) throw new Error(String(res.status));
       setState("saved");

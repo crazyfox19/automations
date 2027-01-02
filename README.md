@@ -77,7 +77,7 @@ To deploy the schema to a hosted database, run `npm run db:deploy` with `DATABAS
 
 n8n upserts jobs with `ON CONFLICT (search_id, url)`. Two people's searches can find the same job; each keeps its own row.
 
-Every day at 07:00 (Lagos time) the workflow loads each person's newest search (one per email, unless they turned daily emails off) and runs them one after another.
+Every day at 07:00 (Lagos time) the workflow loads each person's newest search (one per email, unless they turned daily emails off or it is more than 30 days old, counted in Lagos days: `src/lib/daily-end.ts`) and runs them one after another.
 
 ## Hosting
 

@@ -137,7 +137,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- Titles and countries of each person's newest search (daily emails on, or made this week).\nSELECT s.roles, s.extra_roles, s.places, p.country AS cv_country\nFROM (SELECT DISTINCT ON (lower(email)) * FROM searches ORDER BY lower(email), created_at DESC) s\nLEFT JOIN cv_profiles p ON p.cv_key = s.cv_key\nWHERE s.daily_emails OR s.created_at > now() - interval '7 days'",
+        "query": "-- Titles and countries of each person's newest search (daily emails on and not ended, or made this week).\nSELECT s.roles, s.extra_roles, s.places, p.country AS cv_country\nFROM (SELECT DISTINCT ON (lower(email)) * FROM searches ORDER BY lower(email), created_at DESC) s\nLEFT JOIN cv_profiles p ON p.cv_key = s.cv_key\nWHERE (s.daily_emails AND (s.created_at AT TIME ZONE 'Africa/Lagos')::date >= (now() AT TIME ZONE 'Africa/Lagos')::date - 30)\n  OR s.created_at > now() - interval '7 days'",
         "options": {}
       },
       "credentials": {

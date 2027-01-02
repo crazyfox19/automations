@@ -6,6 +6,7 @@ import { initials } from "@/lib/initials";
 import { Footer } from "@/components/Footer";
 import { PageHeader } from "@/components/PageHeader";
 import { hasAnyCv, savedCv } from "@/lib/account-cv";
+import { dailyEnd } from "@/lib/daily-end";
 import { dayAndTime, shortDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { deviceName } from "@/lib/device";
@@ -125,7 +126,11 @@ async function Sections() {
         <h2 id="emails-heading" className={heading}>
           Emails
         </h2>
-        <DailyMatches key={newest?.id} on={newest?.dailyEmails ?? false} email={account.email} hasSearch={newest !== null} />
+        <DailyMatches
+          on={newest?.dailyEmails ?? false}
+          email={account.email}
+          newest={newest && { id: newest.id, end: dailyEnd(newest.createdAt) }}
+        />
         {newest && (
           <div className="mt-4 flex flex-col rounded-xl bg-mist px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5">
             <div className="min-w-0">
