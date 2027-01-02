@@ -8,10 +8,10 @@ import { GoogleButton } from "@/components/GoogleButton";
 import { Meter } from "@/components/Meter";
 import { useTimeLeft } from "@/components/useTimeLeft";
 import { BOARDS } from "@/components/landing/shared";
-import { SignedOutError, checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
+import { CvLimitError, SignedOutError, checkCv, formatSize, uploadCv } from "@/lib/cv-upload";
 import { JOB_TITLE_GROUPS, JOB_TITLES } from "@/lib/job-titles";
 import type { Quota } from "@/lib/limits";
-import { MAX_LOCATIONS, MAX_ROLES, PLACE_NEEDED, type CvMime } from "@/lib/validation";
+import { CV_LIMIT_REACHED, MAX_LOCATIONS, MAX_ROLES, PLACE_NEEDED, type CvMime } from "@/lib/validation";
 
 type Stage = "idle" | "uploading" | "starting";
 type PickedPlace = { id: string; label: string };
@@ -434,6 +434,9 @@ function PlaceField({ disabled, onPick }: { disabled?: boolean; onPick: (place: 
   );
 }
 
+/** Why the picked file can't be used, and what to do. Another file is no help once the day's CVs are used. */
+const refusedFile = (why: string) => `${why} ${why === CV_LIMIT_REACHED ? "Press" : "Pick another file, or press"}`;
+
 /** "3 of 5 searches left today" above the button. */
 function SearchesLeft({ quota }: { quota: Quota }) {
   return (
@@ -584,8 +587,8 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ cvKey }),
           });
-          // 400 means the stored file failed the server's check and was removed.
-          if (res.status === 400 && current()) {
+          // 400: the stored file failed the server's check and was removed. 429: no more CVs today.
+          if ((res.status === 400 || res.status === 429) && current()) {
             const data = await res.json().catch(() => ({}));
             clearFile(data.error ?? "That file is not a valid PDF or DOCX of 5 MB or less.");
           }
@@ -593,8 +596,10 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
           // The search reads the CV itself if this call never arrives.
         }
       },
-      () => {
-        if (current()) setUpload({ status: "failed", progress: 0 });
+      (err) => {
+        if (!current()) return;
+        if (err instanceof CvLimitError) clearFile(err.message);
+        else setUpload({ status: "failed", progress: 0 });
       },
     );
     return job;
@@ -638,12 +643,12 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
     if (fileError && saved) {
       // The file they picked was refused: don't search with the saved one unless they mean to.
       setFileError(null);
-      return setError(`${fileError} Pick another file, or press Search jobs again to use ${saved.name}.`);
+      return setError(`${refusedFile(fileError)} Search jobs again to use ${saved.name}.`);
     }
     if (fileError) {
       // The same without a saved CV: a search with no CV only when they mean it.
       setFileError(null);
-      return setError(`${fileError} Pick another file, or press Search jobs again to search without a CV.`);
+      return setError(`${refusedFile(fileError)} Search jobs again to search without a CV.`);
     }
     if (roles.length === 0) return setError("Choose at least one job title from the list.");
     if (!file && !saved && places.length === 0) return setError(PLACE_NEEDED);
@@ -676,7 +681,7 @@ export function SearchForm({ account, quota = null, latest = null, saved = null,
         }),
       });
       const data = await res.json();
-      if (res.status === 429) {
+      if (res.status === 429 && !data.badCv) {
         setRefused({ instead: quota, quota: data });
         setStage("idle");
         return;

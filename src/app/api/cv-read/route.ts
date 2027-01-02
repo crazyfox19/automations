@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { CV_CHECK_ERRORS, checkUploadedCv, mayUseCv } from "@/lib/cv-file";
+import { dropUnusedCv } from "@/lib/account-cv";
+import { addCvWithinLimit } from "@/lib/limits";
 import { callN8n } from "@/lib/n8n";
 import { getAccount, signInFirst } from "@/lib/session";
-import { cvReadSchema } from "@/lib/validation";
+import { CV_LIMIT_REACHED, cvReadSchema } from "@/lib/validation";
 
 // Called as soon as a CV finishes uploading, so n8n reads it while the person fills in the rest of the form.
 // The search reads the CV itself when this didn't run, so a failure here only costs a few seconds.
@@ -27,6 +29,11 @@ export async function POST(request: Request) {
   const check = await checkUploadedCv(cvKey);
   if (check !== "ok") {
     return NextResponse.json({ error: CV_CHECK_ERRORS[check] }, { status: 400 });
+  }
+
+  if (!(await addCvWithinLimit(account, cvKey))) {
+    await dropUnusedCv(account.id, cvKey);
+    return NextResponse.json({ error: CV_LIMIT_REACHED }, { status: 429 });
   }
 
   try {

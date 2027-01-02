@@ -33,10 +33,11 @@ model User {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  sessions Session[]
-  accounts Account[]
-  searches Search[]
-  letters  Letter[]
+  sessions  Session[]
+  accounts  Account[]
+  searches  Search[]
+  letters   Letter[]
+  cvUploads CvUpload[]
 
   @@map("users")
 }
@@ -199,6 +200,24 @@ model Letter {
   @@index([userId, createdAt(sort: Desc)])
   @@index([jobId])
   @@map("letters")
+}
+
+// Every CV file a person was given a place to upload to. It counts the CVs added in a day, and lets "Delete CV" and
+// "Delete my account" find files that were never searched with or saved.
+model CvUpload {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  cvKey     String    @unique @map("cv_key")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  // When it was first handed over to be read: that uses one of the day's CVs.
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  // The file was removed (replaced, or refused). The row stays, so the day's count does too.
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt(sort: Desc)])
+  @@map("cv_uploads")
 }
 
 // What was read from a CV: written by the n8n "Read CV" workflow right after the upload, while the person

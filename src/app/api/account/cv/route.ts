@@ -2,8 +2,9 @@ import { deleteAllCvs, dropUnusedCv, moveNewestSearch, setSavedCv } from "@/lib/
 import { CV_CHECK_ERRORS, checkUploadedCv, mayUseCv } from "@/lib/cv-file";
 import { db, lockUser } from "@/lib/db";
 import { headObject } from "@/lib/r2";
+import { addCvWithinLimit } from "@/lib/limits";
 import { getAccount, signInFirst } from "@/lib/session";
-import { saveCvSchema } from "@/lib/validation";
+import { CV_LIMIT_REACHED, saveCvSchema } from "@/lib/validation";
 
 // The CV saved on the account, from the dashboard: POST saves an uploaded file ("Replace CV"), DELETE removes it.
 
@@ -16,6 +17,10 @@ export async function POST(request: Request) {
 
   const check = (await mayUseCv(key, account.id)) ? await checkUploadedCv(key) : "missing";
   if (check !== "ok") return Response.json({ error: CV_CHECK_ERRORS[check] }, { status: 400 });
+  if (!(await addCvWithinLimit(account, key))) {
+    await dropUnusedCv(account.id, key);
+    return Response.json({ error: CV_LIMIT_REACHED }, { status: 429 });
+  }
   const replaced = await db().$transaction(async (tx) => {
     await lockUser(tx, account.id);
     // Checked again under the lock: "Delete CV" in another tab may have just removed the file.

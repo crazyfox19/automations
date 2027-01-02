@@ -4,7 +4,7 @@ import { setSavedCv } from "./account-cv";
 import { headObject } from "./r2";
 import { db, lockUser, type Tx } from "./db";
 import type { Account } from "./session";
-import { DAILY_LETTER_LIMIT, DAILY_SEARCH_LIMIT, type LetterKind } from "./validation";
+import { DAILY_CV_LIMIT, DAILY_LETTER_LIMIT, DAILY_SEARCH_LIMIT, type LetterKind } from "./validation";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -48,27 +48,55 @@ export async function searchQuota(account: Account): Promise<Quota | null> {
   return quota(await searchesToday(db(), account.id, now), DAILY_SEARCH_LIMIT, now);
 }
 
+const cvsToday = (tx: Tx, userId: string) => tx.cvUpload.count({ where: { userId, readAt: { gte: lagosDay().start } } });
+
+/** Whether the person can add another CV today. Asked before an upload; `countCv` is what counts it. */
+export async function mayAddCv(account: Account) {
+  return isOwner(account.email) || (await cvsToday(db(), account.id)) < DAILY_CV_LIMIT;
+}
+
+/** Uses one of the day's CVs the first time a file is handed over to be read. False when none are left. Needs lockUser. */
+async function countCv(tx: Tx, account: Account, cvKey: string) {
+  const upload = await tx.cvUpload.upsert({ where: { cvKey }, create: { userId: account.id, cvKey }, update: {} });
+  if (upload.readAt) return true;
+  if (!isOwner(account.email) && (await cvsToday(tx, account.id)) >= DAILY_CV_LIMIT) return false;
+  await tx.cvUpload.update({ where: { cvKey }, data: { readAt: new Date() } });
+  return true;
+}
+
+export async function addCvWithinLimit(account: Account, cvKey: string) {
+  return db().$transaction(async (tx) => {
+    await lockUser(tx, account.id);
+    return countCv(tx, account, cvKey);
+  });
+}
+
 /** Saves the search (and its CV to the account, if asked) when the person has one left today; otherwise says when. */
 export async function createSearchWithinLimit(
   account: Account,
   data: Omit<Prisma.SearchUncheckedCreateInput, "userId" | "email">,
   saveCv: { key: string; name: string } | null,
+  /** The CV was uploaded for this search, not taken from the account. */
+  newCv: boolean,
 ) {
   return db().$transaction(async (tx) => {
     await lockUser(tx, account.id);
     // Checked again under the lock: the CV may have been deleted or replaced in another tab since the route looked.
     const file = data.cvKey ? await headObject(data.cvKey) : null;
-    if (data.cvKey && !file) return { search: null, replacedCv: null, quota: null };
+    if (data.cvKey && !file) return { search: null, replacedCv: null, quota: null, cvLimit: false };
     if (!isOwner(account.email)) {
       const now = new Date();
       const used = await searchesToday(tx, account.id, now);
       if (used >= DAILY_SEARCH_LIMIT) {
-        return { search: null, replacedCv: null, quota: quota(used, DAILY_SEARCH_LIMIT, now) };
+        return { search: null, replacedCv: null, quota: quota(used, DAILY_SEARCH_LIMIT, now), cvLimit: false };
       }
+    }
+    if (newCv && data.cvKey && !(await countCv(tx, account, data.cvKey))) {
+      return { search: null, replacedCv: null, quota: null, cvLimit: true };
     }
     const search = await tx.search.create({ data: { ...data, userId: account.id, email: account.email } });
     const replacedCv = saveCv && file && (await setSavedCv(tx, account.id, { ...saveCv, size: file.size }));
-    return { search, replacedCv: replacedCv || null, quota: null };
+    return { search, replacedCv: replacedCv || null, quota: null, cvLimit: false };
   });
 }
 

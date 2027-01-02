@@ -1,4 +1,4 @@
-import { MAX_CV_BYTES, cvTypeFromName, sniffCvType, type CvMime } from "./validation";
+import { CV_LIMIT_REACHED, MAX_CV_BYTES, cvTypeFromName, sniffCvType, type CvMime } from "./validation";
 
 // Browser side of a CV upload, shared by the search form and the dashboard.
 
@@ -32,6 +32,9 @@ function putFile(url: string, file: File, type: string, onProgress: (pct: number
 /** The session has ended; the person has to sign in again. */
 export class SignedOutError extends Error {}
 
+/** No more CVs today. */
+export class CvLimitError extends Error {}
+
 /** Uploads a checked CV straight to storage and returns its key. */
 export async function uploadCv(file: File, type: CvMime, onProgress: (pct: number) => void): Promise<string> {
   const res = await fetch("/api/upload-url", {
@@ -41,6 +44,7 @@ export async function uploadCv(file: File, type: CvMime, onProgress: (pct: numbe
   });
   const sign = await res.json().catch(() => ({}));
   if (res.status === 401) throw new SignedOutError("Sign in to search.");
+  if (res.status === 429) throw new CvLimitError(sign.error ?? CV_LIMIT_REACHED);
   if (!res.ok) throw new Error(sign.error ?? "Your CV could not be uploaded. Try again.");
   await putFile(sign.uploadUrl, file, type, onProgress).catch(() => {
     throw new Error("Your CV could not be uploaded. Check your connection and try again.");

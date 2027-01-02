@@ -18,13 +18,14 @@ export async function savedCvKey(userId: string) {
   return (await db().user.findUnique({ where: { id: userId }, select: { cvKey: true } }))?.cvKey ?? null;
 }
 
-/** Whether "Delete CV" has anything to delete: a saved CV, or one on any of their searches. */
+/** Whether "Delete CV" has anything to delete: a saved CV, one on any of their searches, or one only uploaded. */
 export async function hasAnyCv(userId: string) {
-  const [user, search] = await Promise.all([
+  const [user, search, upload] = await Promise.all([
     savedCvKey(userId),
     db().search.findFirst({ where: { userId, cvKey: { not: null } }, select: { id: true } }),
+    db().cvUpload.findFirst({ where: { userId, readAt: { not: null }, removedAt: null }, select: { id: true } }),
   ]);
-  return user !== null || search !== null;
+  return user !== null || search !== null || upload !== null;
 }
 
 export type NewSavedCv = { key: string; name: string; size: number };
@@ -65,6 +66,7 @@ export async function dropUnusedCv(userId: string, key: string | null) {
         if (search || user) return;
         await deleteObject(key);
         await tx.cvProfile.deleteMany({ where: { cvKey: key } });
+        await tx.cvUpload.updateMany({ where: { cvKey: key }, data: { removedAt: new Date() } });
       },
       { timeout: 30_000 },
     );
@@ -74,21 +76,36 @@ export async function dropUnusedCv(userId: string, key: string | null) {
 }
 
 /**
- * "Delete CV": every CV file of this person (the saved one and those on their searches) and what was read from
- * them. Their searches stay, without a CV, and the daily email stops until they turn it back on. Files go first: if
+ * Removes every CV file of this person (saved, on their searches, or only uploaded) and what was read from them.
+ * Throws when storage fails, before the database changes. Needs lockUser.
+ */
+export async function removeCvFiles(tx: Tx, userId: string) {
+  const [user, searches, uploads] = await Promise.all([
+    tx.user.findUnique({ where: { id: userId }, select: { cvKey: true } }),
+    tx.search.findMany({ where: { userId, cvKey: { not: null } }, distinct: ["cvKey"], select: { cvKey: true } }),
+    tx.cvUpload.findMany({ where: { userId, removedAt: null }, select: { cvKey: true } }),
+  ]);
+  const own = [...new Set([user?.cvKey, ...searches.map((s) => s.cvKey), ...uploads.map((u) => u.cvKey)])].filter((k) => k != null);
+  // Before sign-in existed, one file could be used for searches under two emails. The other person keeps theirs.
+  const shared = await tx.search.findMany({
+    where: { cvKey: { in: own }, OR: [{ userId: null }, { userId: { not: userId } }] },
+    select: { cvKey: true },
+  });
+  const keys = own.filter((key) => !shared.some((s) => s.cvKey === key));
+  await Promise.all(keys.map((key) => deleteObject(key)));
+  await tx.cvProfile.deleteMany({ where: { cvKey: { in: keys } } });
+  await tx.cvUpload.deleteMany({ where: { userId } });
+}
+
+/**
+ * "Delete CV": every CV file of this person and what was read from them. Their searches stay, without a CV, and the daily email stops until they turn it back on. Files go first: if
  * storage fails, the database still lists them and the person can try again.
  */
 export async function deleteAllCvs(userId: string) {
   await db().$transaction(
     async (tx) => {
       await lockUser(tx, userId);
-      const [user, searches] = await Promise.all([
-        tx.user.findUnique({ where: { id: userId }, select: { cvKey: true } }),
-        tx.search.findMany({ where: { userId }, distinct: ["cvKey"], select: { cvKey: true } }),
-      ]);
-      const keys = [...new Set([user?.cvKey, ...searches.map((s) => s.cvKey)].filter((k) => k != null))];
-      await Promise.all(keys.map((key) => deleteObject(key)));
-      await tx.cvProfile.deleteMany({ where: { cvKey: { in: keys } } });
+      await removeCvFiles(tx, userId);
       await tx.user.update({ where: { id: userId }, data: { cvKey: null, cvName: null, cvSize: null, cvSavedAt: null } });
       await tx.search.updateMany({ where: { userId }, data: { cvKey: null, dailyEmails: false } });
     },

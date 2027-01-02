@@ -7,7 +7,7 @@ import { callN8n } from "@/lib/n8n";
 import { resolvePlaces } from "@/lib/places";
 import { presignDownload } from "@/lib/r2";
 import { getAccount, signInFirst } from "@/lib/session";
-import { PLACE_NEEDED, searchSchema } from "@/lib/validation";
+import { CV_LIMIT_REACHED, PLACE_NEEDED, searchSchema } from "@/lib/validation";
 
 // Step 2 of 2: check the uploaded CV, if there is one, save the search, hand off to n8n.
 export async function POST(request: Request) {
@@ -52,11 +52,16 @@ export async function POST(request: Request) {
   }
 
   const saveCv = input.saveCv && input.cvKey ? { key: input.cvKey, name: input.cvName ?? "CV" } : null;
-  const { search, replacedCv, quota } = await createSearchWithinLimit(
+  const { search, replacedCv, quota, cvLimit } = await createSearchWithinLimit(
     account,
     { name: input.name, cvKey, roles: input.roles, locations, places, remoteOnly: input.remoteOnly },
     saveCv,
+    input.cvKey !== undefined,
   );
+  if (cvLimit) {
+    await dropUnusedCv(account.id, cvKey);
+    return NextResponse.json({ error: CV_LIMIT_REACHED, badCv: true }, { status: 429 });
+  }
   if (!search && !quota) {
     return NextResponse.json({ error: CV_CHECK_ERRORS.missing, badCv: true }, { status: 400 });
   }

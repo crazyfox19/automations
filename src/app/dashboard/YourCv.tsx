@@ -21,7 +21,7 @@ export function YourCv({
   facts,
 }: {
   cv: { name: string; size: number; savedOn: string; savedAt: string } | null;
-  /** There is a CV saved, or on one of their searches. */
+  /** There is a CV saved, on one of their searches, or only uploaded. */
   canDelete: boolean;
   facts: CvFacts;
 }) {
@@ -134,7 +134,7 @@ export function YourCv({
         </button>
         {canDelete && (
           <button type="button" disabled={busy !== null} onClick={openDelete} className={`${textButton} text-danger`}>
-            {cv ? "Delete" : "Delete CVs from searches"}
+            {cv ? "Delete" : "Delete my CVs"}
           </button>
         )}
         <input
@@ -176,7 +176,7 @@ function ConfirmDelete({ saved, onClose, onDeleted }: { saved: boolean; onClose:
     <Dialog labelledBy="delete-heading" onClose={() => state !== "busy" && onClose()} className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
       <div className="p-6 sm:p-7">
         <h2 id="delete-heading" className="text-xl font-semibold">
-          {saved ? "Delete your saved CV?" : "Delete the CVs on your searches?"}
+          {saved ? "Delete your saved CV?" : "Delete your CVs?"}
         </h2>
         <p className="mt-2 text-[15px] leading-relaxed">
           {saved ? "The file and what we read from it are removed." : "The files and what we read from them are removed."} Past
